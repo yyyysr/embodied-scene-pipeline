@@ -12,6 +12,8 @@ from embodied_scene.integrations import (
 
 
 def _worker(tmp_path: Path) -> Path:
+    # The fake worker has its own source root, even in a checkout without submodules.
+    (tmp_path / "trellis").mkdir(exist_ok=True)
     worker = tmp_path / "trellis_worker.py"
     worker.write_text("# fake worker", encoding="utf-8")
     return worker
@@ -41,7 +43,7 @@ def test_local_trellis_sends_worker_request_and_returns_glb(tmp_path: Path) -> N
 
     provider = LocalTrellisProvider(
         python_executable="trellis-python",
-        worker_path=_worker(tmp_path),
+        repo_dir=tmp_path, worker_path=_worker(tmp_path),
         seed=7,
         run_command=run,
     )
@@ -65,14 +67,14 @@ def test_local_trellis_reuses_existing_asset(tmp_path: Path) -> None:
     asset = request.output_directory / "asset.glb"
     asset.write_bytes(b"glTF existing")
     provider = LocalTrellisProvider(
-        worker_path=_worker(tmp_path),
+        repo_dir=tmp_path, worker_path=_worker(tmp_path),
         run_command=lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError()),
     )
     assert provider.generate(request).asset_path == asset
 
 
 def test_local_trellis_rejects_text_to_3d(tmp_path: Path) -> None:
-    provider = LocalTrellisProvider(worker_path=_worker(tmp_path))
+    provider = LocalTrellisProvider(repo_dir=tmp_path, worker_path=_worker(tmp_path))
     with pytest.raises(ValueError, match="image-to-3d only"):
         provider.generate(_request(tmp_path, mode="text-to-3d"))
 
@@ -81,7 +83,7 @@ def test_local_trellis_reports_worker_failure(tmp_path: Path) -> None:
     def run(*_args, **_kwargs):
         return SimpleNamespace(returncode=1, stdout="", stderr="missing trellis")
 
-    provider = LocalTrellisProvider(worker_path=_worker(tmp_path), run_command=run)
+    provider = LocalTrellisProvider(repo_dir=tmp_path, worker_path=_worker(tmp_path), run_command=run)
     with pytest.raises(RuntimeError, match="missing trellis"):
         provider.generate(_request(tmp_path))
 
@@ -91,7 +93,7 @@ def test_local_trellis_translates_worker_timeout(tmp_path: Path) -> None:
         raise subprocess.TimeoutExpired("trellis", 5)
 
     provider = LocalTrellisProvider(
-        worker_path=_worker(tmp_path), timeout_seconds=5, run_command=run
+        repo_dir=tmp_path, worker_path=_worker(tmp_path), timeout_seconds=5, run_command=run
     )
     with pytest.raises(TimeoutError, match="5 seconds"):
         provider.generate(_request(tmp_path))
