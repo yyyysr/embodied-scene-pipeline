@@ -3,27 +3,33 @@
 import argparse
 from pathlib import Path
 
-from embodied_scene.usd.delivery import export_scene
+from embodied_scene.delivery import export_scene
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Deliver scene.usdc with physics and textures")
+    parser = argparse.ArgumentParser(description="Publish modular USD and/or MJCF assets")
     parser.add_argument("workspace", type=Path)
     parser.add_argument("--blend", type=Path, help="Defaults to workspace/build/scene.blend")
     parser.add_argument("--physics", type=Path, help="Defaults to workspace/specs/physics.yaml")
     parser.add_argument("--exclude-cameras", action="store_true", help="Omit all cameras")
     parser.add_argument(
-        "--debug", action="store_true", help="Retain temporary USD in build/usd_debug"
+        "--debug", action="store_true", help="Retain temporary files in build/export_debug"
+    )
+    parser.add_argument(
+        "--format",
+        choices=["usd", "mjcf", "all"],
+        help="Override scene export.format (default all)",
     )
     args = parser.parse_args()
     result = export_scene(
         args.blend or args.workspace / "build/scene.blend",
         args.physics or args.workspace / "specs/physics.yaml",
         args.workspace,
+        format=args.format,
         debug=args.debug,
         export_cameras=not args.exclude_cameras,
     )
-    print(f"USD static checks: {result['status']}; Isaac Sim validation: pending_user")
+    print("Static checks", result["status"], result.get("formats", []))
     for error in result.get("errors", []):
         print(error)
     raise SystemExit(0 if result["status"] == "pass" else 1)

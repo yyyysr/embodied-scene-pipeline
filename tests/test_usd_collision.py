@@ -35,7 +35,7 @@ def test_generated_proxy_transform_binding_and_transaction(tmp_path):
     out = tmp_path / "exports"
     result = publish_stage(authored, out)
     assert result["status"] == "pass", result
-    final = Usd.Stage.Open(str(out / "scene.usdc"))
+    final = Usd.Stage.Open(str(out / "scene.usda"))
     proxies = [p for p in final.Traverse() if p.HasAPI(UsdPhysics.CollisionAPI)]
     assert len(proxies) == 1
     assert result["counts"]["bodies"] == 1
@@ -47,20 +47,21 @@ def test_generated_proxy_transform_binding_and_transaction(tmp_path):
                       for v in UsdGeom.Mesh(prim).GetPointsAttr().Get()])
         return np.array([p.min(0), p.max(0)])
     assert np.allclose(bounds(proxies[0]), bounds(final.GetPrimAtPath(mesh.GetPath())) )
-    assert {p.name for p in out.iterdir()} == {"scene.usdc"}
-    previous = (out / "scene.usdc").read_bytes()
+    assert {p.name for p in out.iterdir()} == {"scene.usda"}
+    previous = (out / "scene.usda").read_bytes()
     group = proxies[0].GetParent()
     final.RemovePrim(proxies[0].GetPath())
     assert json.loads(group.GetAttribute("collision:coacd").Get())["parts"] == 1
     rejected = publish_stage(final, out)
     assert rejected["status"] == "fail"
-    assert (out / "scene.usdc").read_bytes() == previous
+    assert (out / "scene.usda").read_bytes() == previous
     final.Reload()
-    assert validate_usd(out / "scene.usdc")["status"] == "pass"
+    assert validate_usd(out / "scene.usda")["status"] == "pass"
 
 
 def test_dedicated_proxy_blocks_weaker_visual_bindings_and_keeps_physics():
     from pxr import Sdf, UsdShade
+
     from embodied_scene.usd.collision import configure_proxy
 
     weaker = Usd.Stage.CreateInMemory()

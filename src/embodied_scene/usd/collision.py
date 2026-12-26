@@ -1,4 +1,5 @@
 """USD adapter for generated, individually convex collision meshes."""
+
 import json
 
 from pxr import Gf, Sdf, UsdGeom
@@ -35,6 +36,7 @@ def generate(stage, source, body_path, collider):
     origin = matrix.ExtractTranslation()
     points = [list(matrix.Transform(Gf.Vec3d(p)) - origin) for p in mesh.GetPointsAttr().Get()]
     import numpy as np
+
     faces = np.asarray(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
     parts, info = decompose_mesh(points, faces, collider.get("parameters"))
     root = stage.GetPrimAtPath(body_path)
@@ -80,7 +82,7 @@ def validate_generated(stage, group):
 
     info = json.loads(group.GetAttribute("collision:coacd").Get())
     sources = group.GetRelationship("collision:source").GetTargets()
-    if len(sources) != 1 or not stage.GetPrimAtPath(sources[0]).IsA(UsdGeom.Mesh):
+    if not sources or not all(stage.GetPrimAtPath(s).IsA(UsdGeom.Mesh) for s in sources):
         raise ValueError(f"Invalid CoACD source: {group.GetPath()}")
     children = list(group.GetChildren())
     if len(children) != info["parts"]:
@@ -88,15 +90,108 @@ def validate_generated(stage, group):
     arrays = []
     for child in children:
         mesh = UsdGeom.Mesh(child)
-        if (not mesh or any(n != 3 for n in mesh.GetFaceVertexCountsAttr().Get())
-                or not child.HasAPI(UsdPhysics.CollisionAPI)
-                or not UsdPhysics.CollisionAPI(child).GetCollisionEnabledAttr().Get()
-                or UsdPhysics.MeshCollisionAPI(child).GetApproximationAttr().Get() != "convexHull"
-                or mesh.ComputePurpose() != "guide"
-                or mesh.ComputeVisibility() != "inherited"
-                or not UsdShade.MaterialBindingAPI(child).ComputeBoundMaterial("physics")[0]):
+        if (
+            not mesh
+            or any(n != 3 for n in mesh.GetFaceVertexCountsAttr().Get())
+            or not child.HasAPI(UsdPhysics.CollisionAPI)
+            or not UsdPhysics.CollisionAPI(child).GetCollisionEnabledAttr().Get()
+            or UsdPhysics.MeshCollisionAPI(child).GetApproximationAttr().Get() != "convexHull"
+            or mesh.ComputePurpose() != "guide"
+            or mesh.ComputeVisibility() != "inherited"
+            or not UsdShade.MaterialBindingAPI(child).ComputeBoundMaterial("physics")[0]
+        ):
             raise ValueError(f"Invalid CoACD collider: {child.GetPath()}")
-        arrays.append((np.asarray(mesh.GetPointsAttr().Get()),
-                       np.asarray(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)))
+        arrays.append(
+            (
+                np.asarray(mesh.GetPointsAttr().Get()),
+                np.asarray(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3),
+            )
+        )
     validate_parts(arrays)
     return info
+
+
+def prepared(stage, root, plan, body, material):
+    """Write shared, body-local geometry. Strip scale from the collision frame."""
+    import numpy as np
+    from pxr import Usd, UsdPhysics, UsdShade
+
+    from embodied_scene.assets import frame
+
+    world = UsdGeom.XformCache().GetLocalToWorldTransform(root)
+    path = root.GetPath().AppendChild("Collisions")
+    if stage.GetPrimAtPath(path) or root.IsA(UsdGeom.Gprim):
+        raise ValueError(f"Use an Xform body root with reserved Collisions child: {path}")
+    group = UsdGeom.Xform.Define(stage, path)
+    local = Gf.Matrix4d(frame(np.array(world).T).T.tolist()) * world.GetInverse()
+    group.AddTransformOp().Set(local)
+    if "inertia" in plan:
+        center, tensor = plan["inertia"]
+        values, axes = np.linalg.eigh(tensor)
+        if np.linalg.det(axes) < 0:
+            axes[:, 0] *= -1
+        api = UsdPhysics.MassAPI.Apply(root)
+        api.CreateCenterOfMassAttr(Gf.Vec3f(*center))
+        api.CreateDiagonalInertiaAttr(Gf.Vec3f(*values))
+        api.CreatePrincipalAxesAttr(
+            Gf.Quatf(Gf.Matrix3d(axes.T.tolist()).ExtractRotation().GetQuat())
+        )
+    method = plan["method"]
+    if method == "primitive":
+        kind, center, size = plan["shape"]
+        schema = {"box": UsdGeom.Cube, "sphere": UsdGeom.Sphere, "cylinder": UsdGeom.Cylinder}[kind]
+        geom = schema.Define(stage, path.AppendChild("Primitive"))
+        geom.AddTranslateOp().Set(Gf.Vec3d(*center))
+        if kind == "box":
+            geom.CreateSizeAttr(2)
+            geom.AddScaleOp().Set(Gf.Vec3f(*size))
+        else:
+            geom.CreateRadiusAttr(float(size[0]))
+            if kind == "cylinder":
+                geom.CreateHeightAttr(float(2 * size[1]))
+                geom.CreateAxisAttr("Z")
+    else:
+        if method == "coacd":
+            group.GetPrim().CreateAttribute("collision:coacd", Sdf.ValueTypeNames.String).Set(
+                json.dumps(plan["summary"])
+            )
+            sources = [p.GetPath() for p in Usd.PrimRange(root) if p.IsA(UsdGeom.Mesh)]
+            group.GetPrim().CreateRelationship("collision:source").SetTargets(sources)
+        for i, (v, f) in enumerate(plan.get("parts", [plan["mesh"]])):
+            mesh = UsdGeom.Mesh.Define(
+                stage, path.AppendChild(f"hull_{i:03d}" if method == "coacd" else "mesh")
+            )
+            mesh.CreatePointsAttr(v.tolist())
+            mesh.CreateFaceVertexCountsAttr([3] * len(f))
+            mesh.CreateFaceVertexIndicesAttr(f.ravel().tolist())
+            mesh.CreateSubdivisionSchemeAttr("none")
+            prim = mesh.GetPrim()
+            UsdPhysics.MeshCollisionAPI.Apply(prim).CreateApproximationAttr(
+                "convexHull" if method == "coacd" else "sdf"
+            )
+            if method == "sdf":
+                prim.AddAppliedSchema("PhysxSDFMeshCollisionAPI")
+                prim.CreateAttribute(
+                    "physxSDFMeshCollision:sdfResolution",
+                    Sdf.ValueTypeNames.Int,
+                    custom=False,
+                    variability=Sdf.VariabilityUniform,
+                ).Set(body["collision"].get("resolution", 256))
+    for prim in group.GetPrim().GetChildren():
+        configure_proxy(prim)
+        contact_offsets(prim, body.get("collision", body.get("colliders", [{}])[0]))
+        UsdPhysics.CollisionAPI.Apply(prim).CreateCollisionEnabledAttr(True)
+        UsdShade.MaterialBindingAPI.Apply(prim).Bind(material, materialPurpose="physics")
+
+
+def contact_offsets(target, collider):
+    if "contact_offset_m" in collider or "rest_offset_m" in collider:
+        contact = collider.get("contact_offset_m")
+        rest = collider.get("rest_offset_m", 0)
+        if contact is None or contact <= rest:
+            raise ValueError("Explicit contact_offset_m must exceed rest_offset_m")
+        target.AddAppliedSchema("PhysxCollisionAPI")
+        for attr, value in (("contactOffset", contact), ("restOffset", rest)):
+            target.CreateAttribute(
+                "physxCollision:" + attr, Sdf.ValueTypeNames.Float, custom=False
+            ).Set(value)

@@ -3,7 +3,8 @@ import json
 import pytest
 from pxr import Sdf, Usd, UsdGeom, UsdLux
 
-from embodied_scene.usd.delivery import publish_stage, update_report
+from embodied_scene.delivery import update_report
+from embodied_scene.usd.delivery import publish_stage
 from embodied_scene.usd.pipeline import validate_usd
 
 
@@ -26,13 +27,13 @@ def test_portable_delivery_without_sidecars(tmp_path):
     output = tmp_path / "exports"
     result = publish_stage(stage, output)
     assert result["status"] == "pass", result
-    assert {p.name for p in output.iterdir()} == {"scene.usdc", "textures"}
+    assert {p.name for p in output.iterdir()} == {"scene.usda", "textures"}
     assert not any("sha256" in k for k in result)
     (tmp_path / "sky.exr").unlink()
     moved = tmp_path / "relocated"
     output.rename(moved)
-    assert validate_usd(moved / "scene.usdc")["status"] == "pass"
-    final = Usd.Stage.Open(str(moved / "scene.usdc"))
+    assert validate_usd(moved / "scene.usda")["status"] == "pass"
+    final = Usd.Stage.Open(str(moved / "scene.usda"))
     assert not final.GetRootLayer().subLayerPaths
     assert final.GetPrimAtPath("/World/lighting/sky")
     assert (
@@ -47,10 +48,10 @@ def test_failed_publication_preserves_previous_delivery(tmp_path):
     stage = lit_stage(tmp_path)
     output = tmp_path / "exports"
     assert publish_stage(stage, output)["status"] == "pass"
-    before = (output / "scene.usdc").read_bytes()
+    before = (output / "scene.usda").read_bytes()
     UsdGeom.SetStageMetersPerUnit(stage, 0.01)
     assert publish_stage(stage, output)["status"] == "fail"
-    assert (output / "scene.usdc").read_bytes() == before
+    assert (output / "scene.usda").read_bytes() == before
 
 
 def test_unknown_output_not_deleted(tmp_path):

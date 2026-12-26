@@ -9,13 +9,14 @@ import yaml
 from pxr import Usd, UsdGeom, UsdPhysics
 
 from embodied_scene.config import load_yaml, repository_root
+from embodied_scene.delivery import update_report
 from embodied_scene.integrations.isaacsim.config import (
     load_extension,
     ownership_paths,
     validate_config,
 )
 from embodied_scene.specs.validation import validate_specification
-from embodied_scene.usd.delivery import publish_stage, update_report
+from embodied_scene.usd.delivery import publish_stage
 from embodied_scene.usd.pipeline import _author
 
 
@@ -147,7 +148,7 @@ def test_extension_failure_does_not_publish(tmp_path, raises):
     stage = geometry(tmp_path)
     out = tmp_path / "exports"
     assert publish_stage(stage, out)["status"] == "pass"
-    before = (out / "scene.usdc").read_bytes()
+    before = (out / "scene.usda").read_bytes()
 
     def reject(path):
         assert path.is_file()
@@ -160,8 +161,8 @@ def test_extension_failure_does_not_publish(tmp_path, raises):
             publish_stage(stage, out, validate_extension=reject)
     else:
         assert publish_stage(stage, out, validate_extension=reject)["status"] == "fail"
-    assert (out / "scene.usdc").read_bytes() == before
-    assert {p.name for p in out.iterdir()} == {"scene.usdc"}
+    assert (out / "scene.usda").read_bytes() == before
+    assert {p.name for p in out.iterdir()} == {"scene.usda"}
     assert not list(tmp_path.glob(".usd_delivery_*"))
 
 
@@ -194,17 +195,17 @@ def test_offline_volume_roundtrip(config, tmp_path, monkeypatch, hex_resolution)
     )
     assert result["status"] == "pass"
     assert result["isaacsim"]["volume_mesh_generation"] == "deferred"
-    saved = Usd.Stage.Open(str(out / "scene.usdc"))
+    saved = Usd.Stage.Open(str(out / "scene.usda"))
     root = saved.GetPrimAtPath(mapping()["soft_object"])
     assert has_api(root, "PhysxAutoDeformableBodyAPI")
     sim = saved.GetPrimAtPath(root.GetPath().AppendChild("SimulationMesh"))
     assert sim.GetTypeName() == "TetMesh"
     assert sim.GetAttribute("points").Get() is None
-    assert {p.name for p in out.iterdir()} == {"scene.usdc"}
+    assert {p.name for p in out.iterdir()} == {"scene.usda"}
     root.GetRelationship("physxDeformableBody:cookingSourceMesh").ClearTargets(True)
     saved.GetRootLayer().Save()
     with pytest.raises(ValueError, match="cooking source"):
-        validate_file(out / "scene.usdc", config, mapping())
+        validate_file(out / "scene.usda", config, mapping())
 
 
 def test_surface_attachment_roundtrip(config, tmp_path):
@@ -252,7 +253,7 @@ def test_volume_node_state_requires_known_topology(config):
 
 
 def test_shared_export_uses_only_blender_subprocess(config, tmp_path, monkeypatch):
-    from embodied_scene.usd import delivery
+    from embodied_scene import delivery
 
     monkeypatch.delenv("ISAACSIM_PYTHON", raising=False)
     blend = tmp_path / "scene.blend"
@@ -269,7 +270,7 @@ def test_shared_export_uses_only_blender_subprocess(config, tmp_path, monkeypatc
         assert command[0] == "/fake/blender"
         from pathlib import Path
 
-        exchange = Path(command[-1])
+        exchange = Path(command[command.index("--")+1])
         stage = geometry(exchange)
         source = UsdGeom.Mesh.Get(stage, mapping()["soft_object_surface"])
         source.CreateSubdivisionSchemeAttr("none")
@@ -279,17 +280,18 @@ def test_shared_export_uses_only_blender_subprocess(config, tmp_path, monkeypatc
 
         from embodied_scene.usd.geometry import mesh_triangles
 
+        np.savez(exchange/"meshes.npz")
         np.savez_compressed(exchange / "blender_surfaces.npz",
                             surface_soft_object_surface=mesh_triangles(source.GetPrim()))
 
     monkeypatch.setattr(delivery.shutil, "which", lambda value: "/fake/blender")
     monkeypatch.setattr(delivery.subprocess, "run", export)
     monkeypatch.setattr(delivery, "build_object_map", lambda *a, **k: {"objects": mapping()})
-    result = delivery.export_scene(blend, p, tmp_path)
+    result = delivery.export_scene(blend, p, tmp_path,format="usd")
     assert result["status"] == "pass", result
     assert result["isaacsim"]["authoring"] == "offline"
     assert len(calls) == 1
-    assert {p.name for p in (tmp_path / "exports").iterdir()} == {"scene.usdc"}
+    assert {p.name for p in (tmp_path / "exports/usd").iterdir()} == {"scene.usda"}
 
 
 @pytest.mark.parametrize("damage", ["bind", "material", "api", "offset"])
@@ -301,7 +303,7 @@ def test_corrupt_declarations_fail_before_replacement(config, tmp_path, damage):
     out = tmp_path / "exports"
     validator = lambda p: validate_file(p, config, mapping())
     assert publish_stage(stage, out, validate_extension=validator)["status"] == "pass"
-    before = (out / "scene.usdc").read_bytes()
+    before = (out / "scene.usda").read_bytes()
     root = stage.GetPrimAtPath(mapping()["soft_object"])
     if damage == "bind":
         stage.GetPrimAtPath(mapping()["soft_object_surface"]).GetAttribute(
@@ -320,4 +322,4 @@ def test_corrupt_declarations_fail_before_replacement(config, tmp_path, damage):
         assert result["status"] == "fail"
     except ValueError:
         pass
-    assert (out / "scene.usdc").read_bytes() == before
+    assert (out / "scene.usda").read_bytes() == before

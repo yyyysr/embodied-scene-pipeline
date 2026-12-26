@@ -19,8 +19,8 @@ from ruamel.yaml import YAML
 
 from embodied_scene.assembly import default_assembly, validate_assembly, workspace_asset
 from embodied_scene.config import load_yaml, repository_root
+from embodied_scene.delivery import export_scene
 from embodied_scene.specs.validation import validate_specification
-from embodied_scene.usd.delivery import export_scene
 
 
 def prepare_preview(workspace, temporary, blender):
@@ -278,6 +278,7 @@ def create_app(workspace: Path, blender: str):
                 workspace,
                 blender=blender,
                 configure_stage=configure,
+                format="usd",
             )
             if result["status"] != "pass":
                 raise ValueError("; ".join(result["errors"]))

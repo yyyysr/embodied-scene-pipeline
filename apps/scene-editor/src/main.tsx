@@ -113,7 +113,7 @@ function App() {
       } while (job.status === 'running')
       if (job.status === 'error') throw new Error(job.error)
       if (kind === 'preview') await viewport.current?.loadInteractive()
-      setMessage(kind === 'preview' ? '预览已就绪' : '已导出 exports/scene.usdc；动态验证待完成')
+      setMessage(kind === 'preview' ? '预览已就绪' : '已导出 exports/usd/scene.usda；动态验证待完成')
     } catch (e) { setMessage(String(e)) }
     finally { setBusy(false) }
   }

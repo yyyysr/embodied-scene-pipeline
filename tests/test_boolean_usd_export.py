@@ -10,7 +10,7 @@ import pytest
 import yaml
 from pxr import Usd, UsdGeom
 
-from embodied_scene.usd.delivery import export_scene
+from embodied_scene.delivery import export_scene
 
 
 def test_boolean_plates_survive_native_export_and_failed_reexport(tmp_path):
@@ -93,6 +93,7 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
             "id": f"plate_{i}",
             "object": f"plate_{i}",
             "type": "static",
+            "collision":{"method":"custom","authorization":"test exact static triangle surface"},
             "colliders": [{"object": f"plate_{i}", "approximation": "none"}],
         }
         for i in range(2)
@@ -120,12 +121,12 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
         "passages": passages,
     }
     (specs / "task.yaml").write_text(yaml.safe_dump(task))
-    result = export_scene(blend, specs / "physics.yaml", tmp_path, blender=blender)
+    result = export_scene(blend, specs / "physics.yaml", tmp_path, format="usd", blender=blender)
     assert result["status"] == "pass", result
     assert len(result["geometry"]["passages"]) == 12
     assert result["geometry"]["surface_fidelity"]["meshes"] == 3
     assert blend.read_bytes() == original
-    output = tmp_path / "exports/scene.usdc"
+    output = tmp_path / "exports/usd/scene.usda"
     stage = Usd.Stage.Open(str(output))
     for prim in stage.Traverse():
         if prim.IsA(UsdGeom.Mesh):
@@ -159,7 +160,7 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
         )
 
     result = export_scene(
-        blend, specs / "physics.yaml", tmp_path, blender=blender, configure_stage=cap_hole
+        blend, specs / "physics.yaml", tmp_path, format="usd", blender=blender, configure_stage=cap_hole
     )
     assert result["status"] == "fail", result
     assert "Triangle count" in str(result["errors"])

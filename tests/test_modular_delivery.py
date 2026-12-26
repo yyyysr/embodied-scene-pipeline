@@ -1,0 +1,110 @@
+"""One small native scene covers extraction, shared hulls, portability and isolation."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import mujoco
+import pytest
+import yaml
+from PIL import Image
+from pxr import Usd
+
+from embodied_scene.collision import coacd, policy
+from embodied_scene.delivery import export_scene
+
+
+def test_manual_sector_proxies_require_authorization():
+    with pytest.raises(ValueError, match="authorization"):
+        policy.resolve(
+            {"id": "nut", "object": "nut", "colliders": [{"object": "sector"}] * 16}, None
+        )
+
+
+def test_two_formats_one_decomposition(tmp_path, monkeypatch):
+    blender = shutil.which(os.getenv("BLENDER_BIN", "blender"))
+    if not blender:
+        pytest.skip("Requires Blender")
+    source = tmp_path / "demo.py"
+    source.write_text("""import bpy, sys
+bpy.data.objects.remove(bpy.data.objects["Cube"],do_unlink=True)
+image=bpy.data.images.new("color",width=16,height=16)
+image.generated_color=(0.5,0.03,0.2,1)
+image.pack()
+mat=bpy.data.materials.new("test_paint")
+mat.use_nodes=True
+tex=mat.node_tree.nodes.new("ShaderNodeTexImage")
+tex.image=image
+mat.node_tree.links.new(tex.outputs["Color"],mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
+for i,name in enumerate(["left","right","floor"]):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=(2*i,0,1 if i<2 else 0))
+    o=bpy.context.object
+    o["semantic_id"]=name
+    if i==2:
+        o.scale=(4,4,.2)
+    else:
+        o.rotation_euler.z=i*0.45
+        o.data.materials.append(mat)
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
+""")
+    blend = tmp_path / "scene.blend"
+    subprocess.run(
+        [blender, "-b", "-noaudio", "--python-exit-code", "1", "-P", str(source), "--", str(blend)],
+        check=True,
+        timeout=60,
+    )
+    specs = tmp_path / "specs"
+    specs.mkdir()
+    scene = {"id": "demo", "environment": "tabletop", "objects": []}
+    physics = yaml.safe_load(Path("templates/physics.yaml").read_text())
+    for name in ("left", "right", "floor"):
+        scene["objects"].append(
+            {
+                "id": name,
+                "asset_id": "cube" if name != "floor" else name,
+                "kind": "box",
+                "position": [0, 0, 0],
+                "dimensions": [1, 1, 1],
+            }
+        )
+        body = {"id": name, "object": name, "type": "static"}
+        if name != "floor":
+            body.update(type="dynamic", mass_kg=1, collision={"method": "coacd"})
+        physics["bodies"].append(body)
+    (specs / "scene.yaml").write_text(yaml.safe_dump(scene))
+    path = specs / "physics.yaml"
+    path.write_text(yaml.safe_dump(physics))
+    calls = []
+    original = coacd.decompose_mesh
+
+    def counted(*args, **kwargs):
+        calls.append(1)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(coacd, "decompose_mesh", counted)
+    result = export_scene(blend, path, tmp_path)
+    assert result["status"] == "pass", result
+    assert len(calls) == 1
+    usd = tmp_path / "exports/usd"
+    mjcf = tmp_path / "exports/mjcf"
+    assert (usd / "assets/cube/collision/hull_000.usdc").is_file()
+    assert (mjcf / "assets/cube/collision/hull_000.obj").is_file()
+    assert not (usd / "assets/floor/collision").exists()
+
+    def color(package):
+        with Image.open(next((package / "assets/cube/textures").glob("*.png"))) as image:
+            return image.convert("RGB").getpixel((0, 0))
+
+    assert color(usd) == color(mjcf)
+    entry = usd / "scene.usda"
+    timestamp = entry.stat().st_mtime_ns
+    result = export_scene(blend, path, tmp_path, format="mjcf")
+    assert result["status"] == "pass", result
+    assert timestamp == entry.stat().st_mtime_ns
+    mjcf.rename(tmp_path / "moved")
+    model = mujoco.MjModel.from_xml_path(str(tmp_path / "moved/scene.xml"))
+    assert model.ngeom == 6 and model.nq == 14
+    usd.rename(tmp_path / "usd_only")
+    stage = Usd.Stage.Open(str(tmp_path / "usd_only/scene.usda"))
+    assert sum(p.GetName() == "hull_000" for p in stage.Traverse()) == 2

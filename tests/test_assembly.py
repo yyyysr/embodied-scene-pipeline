@@ -59,7 +59,7 @@ def test_composed_gaussian_is_portable_and_matches_editor_coordinates(tmp_path, 
     assert publish_stage(stage, tmp_path / "exports")["status"] == "pass"
     source.unlink()
     (tmp_path / "background.usdc").unlink()
-    final = Usd.Stage.Open(str(tmp_path / "exports/scene.usdc"))
+    final = Usd.Stage.Open(str(tmp_path / "exports/scene.usda"))
     splat = final.GetPrimAtPath("/World/BackgroundPlacement/SourceToWorld/Splat")
     matrix = UsdGeom.XformCache().GetLocalToWorldTransform(splat)
     point = matrix.Transform(Gf.Vec3d(*splat.GetAttribute("positions").Get()[0]))
@@ -68,11 +68,11 @@ def test_composed_gaussian_is_portable_and_matches_editor_coordinates(tmp_path, 
     orientation = splat.GetAttribute("orientations").Get()[0]
     assert orientation.GetImaginary()[2] == pytest.approx(181 * math.sqrt(0.5) / 511)
     assert not splat.HasAuthoredReferences()
-    assert list((tmp_path / "exports").iterdir()) == [tmp_path / "exports/scene.usdc"]
-    assert validate_usd(tmp_path / "exports/scene.usdc")["status"] == "pass"
+    assert list((tmp_path / "exports").iterdir()) == [tmp_path / "exports/scene.usda"]
+    assert validate_usd(tmp_path / "exports/scene.usda")["status"] == "pass"
     splat.GetAttribute("scales").Set([Gf.Vec3f(-1, 1, 1)])
     final.GetRootLayer().Save()
-    assert validate_usd(tmp_path / "exports/scene.usdc")["status"] == "fail"
+    assert validate_usd(tmp_path / "exports/scene.usda")["status"] == "fail"
 
 
 @pytest.mark.parametrize("q", [[0, 0, 0, 0], [0, 0, 0, 2], [float("nan"), 0, 0, 1]])

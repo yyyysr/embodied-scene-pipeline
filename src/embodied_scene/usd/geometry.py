@@ -79,7 +79,7 @@ def compare_triangles(expected, actual, tolerance=1e-5):
             raise ValueError("Triangle surface differs from Blender")
 
 
-def validate_surfaces(stage, archive):
+def validate_surfaces(stage, archive, build=None):
     checked = 0
     by_name = {}
     for prim in stage.Traverse():
@@ -87,6 +87,13 @@ def validate_surfaces(stage, archive):
     for key in archive.files:
         name = key.removeprefix("surface_")
         roots = by_name.get(name, [])
+        if build and name in build.nodes:
+            owner = next((k for k in build.roots if k in build.chain(name)), None)
+            if owner:
+                token = build.aliases.get(name, name) if owner != name else name
+                roots = [
+                    p for p in by_name.get(token, []) if owner in p.GetPath().pathString.split("/")
+                ]
         if len(roots) != 1:
             raise ValueError(f"Expected one surface object: {name}")
         root = roots[0]

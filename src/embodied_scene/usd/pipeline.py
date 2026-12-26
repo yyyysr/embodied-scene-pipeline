@@ -4,8 +4,7 @@ import json
 import math
 from pathlib import Path
 
-import jsonschema
-from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, UsdUtils
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdPhysics, UsdShade, UsdUtils
 
 from embodied_scene.specs.validation import validate_specification
 
@@ -95,7 +94,7 @@ def rigid_transform(stage, path):
     return matrix
 
 
-def _author(spec, exports, mapping=None, *, debug=False, extension=None):
+def _author(spec, exports, mapping=None, *, debug=False, extension=None, build=None):
     geometry = Usd.Stage.Open(str(exports / "geometry.usdc"))
     if not geometry:
         raise ValueError("Cannot open geometry.usdc")
@@ -174,6 +173,13 @@ def _author(spec, exports, mapping=None, *, debug=False, extension=None):
             UsdPhysics.MassAPI.Apply(prim).CreateMassAttr(body["mass_kg"])
         elif "mass_kg" in body:
             raise ValueError(f"Static body {name} must not specify mass")
+        if build is not None and build.plans[body["object"]]["method"] != "custom":
+            from embodied_scene.usd.collision import prepared
+
+            hints = body.get("colliders", [{}])[0]
+            mat = materials[hints.get("material", body.get("material", spec["default_material"]))]
+            prepared(stage, prim, build.plans[body["object"]], body, mat)
+            continue
         for collider in body["colliders"]:
             cp = path_for(collider["object"])
             if not cp.HasPrefix(path):
@@ -197,6 +203,7 @@ def _author(spec, exports, mapping=None, *, debug=False, extension=None):
             approximation = collider["approximation"]
             if approximation == "coacd":
                 from embodied_scene.usd.collision import generate
+
                 targets = generate(stage, cprim, path, collider)
                 approximation = "convexHull"
             material_name = collider.get("material", body.get("material", spec["default_material"]))
@@ -208,18 +215,12 @@ def _author(spec, exports, mapping=None, *, debug=False, extension=None):
                 UsdShade.MaterialBindingAPI.Apply(target).Bind(
                     materials[material_name], materialPurpose="physics"
                 )
-                if "contact_offset_m" in collider or "rest_offset_m" in collider:
-                    contact = collider.get("contact_offset_m")
-                    rest = collider.get("rest_offset_m", 0)
-                    if contact is None or contact <= rest:
-                        raise ValueError("Explicit contact_offset_m must exceed rest_offset_m")
-                    target.AddAppliedSchema("PhysxCollisionAPI")
-                    for attr, value in (("contactOffset", contact), ("restOffset", rest)):
-                        target.CreateAttribute(
-                            "physxCollision:" + attr, Sdf.ValueTypeNames.Float, custom=False
-                        ).Set(value)
+                from embodied_scene.usd.collision import contact_offsets
+
+                contact_offsets(target, collider)
             if collider.get("hide_visual", False):
                 from embodied_scene.usd.collision import configure_proxy
+
                 configure_proxy(cprim)
     joint_ids = set()
     for data in spec["joints"]:
@@ -238,7 +239,14 @@ def _author(spec, exports, mapping=None, *, debug=False, extension=None):
             "revolute": UsdPhysics.RevoluteJoint,
             "prismatic": UsdPhysics.PrismaticJoint,
         }[data["type"]]
-        joint = kind.Define(stage, "/World/Physics/Joints/" + data["id"])
+        joint_path = "/World/Physics/Joints/" + data["id"]
+        if build and body0 and bodies[body0]["type"] != "static":
+            for owner in build.roots:
+                root = path_for(owner)
+                if paths[body0].HasPrefix(root) and paths[body1].HasPrefix(root):
+                    joint_path = str(root.AppendChild("Joints").AppendChild(data["id"]))
+                    break
+        joint = kind.Define(stage, joint_path)
         for index, name in enumerate([body0, body1]):
             # Static bodies are attached to world with the world-space joint frame.
             dynamic = name is not None and bodies[name]["type"] != "static"
@@ -278,6 +286,7 @@ def _author(spec, exports, mapping=None, *, debug=False, extension=None):
     covered = list(paths.values()) + ignored
     if extension is not None:
         from embodied_scene.integrations.isaacsim.config import ownership_paths
+
         covered += ownership_paths(extension, stage, mapping, occupied=covered)
     unclassified = [
         str(p.GetPath())
@@ -288,6 +297,7 @@ def _author(spec, exports, mapping=None, *, debug=False, extension=None):
         raise ValueError("Unclassified meshes: " + ", ".join(unclassified))
     if extension is not None:
         from embodied_scene.integrations.isaacsim.authoring import author
+
         author(stage, extension, mapping)
     if debug:
         physics.Export(str(exports / "physics.usda"))
@@ -315,6 +325,7 @@ def validate_usd(scene_path: Path):
     for prim in stage.Traverse():
         if prim.GetAttribute("collision:coacd"):
             from embodied_scene.usd.collision import validate_generated
+
             try:
                 decompositions[str(prim.GetPath())] = validate_generated(stage, prim)
             except (ValueError, RuntimeError) as error:
@@ -369,6 +380,7 @@ def validate_usd(scene_path: Path):
                         errors.append(f"Guide collider has visual material: {prim.GetPath()}")
             mat, _ = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial("physics")
             from embodied_scene.integrations.isaacsim.schema import has_api
+
             soft_material = mat and has_api(mat.GetPrim(), "OmniPhysicsDeformableMaterialAPI")
             if not mat or not (mat.GetPrim().HasAPI(UsdPhysics.MaterialAPI) or soft_material):
                 errors.append(f"Missing physics material: {prim.GetPath()}")
@@ -443,21 +455,5 @@ def author_stage(spec_path: Path, exports: Path, mapping=None, *, debug=False):
 
     finite(spec)
     from embodied_scene.integrations.isaacsim.config import load_extension
+
     return _author(spec, exports, mapping, debug=debug, extension=load_extension(spec_path))
-
-
-def author_physics(spec_path: Path, exports: Path):
-    """Low-level helper for existing geometry; no sidecar reports or hashes."""
-    try:
-        from embodied_scene.integrations.isaacsim.config import load_extension
-        if load_extension(spec_path) is not None:
-            raise ValueError("Isaac Sim extensions require the shared export_scene.py pipeline")
-        stage = author_stage(spec_path, exports)
-        stage.Flatten().Export(str(exports / "scene.usdc"))
-        return validate_usd(exports / "scene.usdc")
-    except (ValueError, OSError, KeyError, jsonschema.ValidationError, Tf.ErrorException) as error:
-        return {
-            "status": "fail",
-            "errors": [str(error)],
-            "dynamic_validation": {"status": "pending_user", "simulator": "Isaac Sim"},
-        }

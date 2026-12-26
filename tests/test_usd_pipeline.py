@@ -1,10 +1,11 @@
 import json
 from pathlib import Path
 
+import jsonschema
 import yaml
 from pxr import Gf, Usd, UsdGeom, UsdPhysics, UsdShade
 
-from embodied_scene.usd.pipeline import author_physics, build_object_map
+from embodied_scene.usd.pipeline import author_stage, build_object_map, validate_usd
 
 
 def fixture(tmp_path):
@@ -59,7 +60,12 @@ def fixture(tmp_path):
 def run(tmp_path, spec):
     path = tmp_path / "physics.yaml"
     path.write_text(yaml.safe_dump(spec))
-    return author_physics(path, tmp_path)
+    try:
+        stage = author_stage(path, tmp_path)
+        stage.Flatten().Export(str(tmp_path / "scene.usda"))
+        return validate_usd(tmp_path / "scene.usda")
+    except (ValueError, RuntimeError, jsonschema.ValidationError) as error:
+        return {"status": "fail", "errors": [str(error)]}
 
 
 def test_layers_rotated_anchor_and_rebuild(tmp_path):
@@ -68,7 +74,7 @@ def test_layers_rotated_anchor_and_rebuild(tmp_path):
     result = run(tmp_path, spec)
     assert result["status"] == "pass", result
     assert result["dynamic_validation"]["status"] == "pending_user"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
     joint = UsdPhysics.RevoluteJoint.Get(stage, "/World/Physics/Joints/hinge")
     assert joint.GetLocalPos0Attr().Get() == Gf.Vec3f(2, 3, 0)
     assert joint.GetLocalPos1Attr().Get().GetLength() < 1e-5
@@ -76,7 +82,7 @@ def test_layers_rotated_anchor_and_rebuild(tmp_path):
     assert (tmp_path / "geometry.usdc").read_bytes() == geometry_bytes
     spec["joints"] = []
     assert run(tmp_path, spec)["status"] == "pass"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
     stage.Reload()
     assert not stage.GetPrimAtPath("/World/Physics/Joints/hinge")
 
@@ -100,26 +106,26 @@ def test_physx_contact_offsets_and_restitution_combine(tmp_path):
     spec = fixture(tmp_path)
     spec["materials"]["default"]["restitution_combine_mode"] = "max"
     collider = spec["bodies"][1]["colliders"][0]
-    collider.update(contact_offset_m=.00015, rest_offset_m=0)
+    collider.update(contact_offset_m=0.00015, rest_offset_m=0)
     assert run(tmp_path, spec)["status"] == "pass"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
-    material = stage.GetPrimAtPath('/World/Physics/Materials/default')
-    assert material.GetAttribute('physxMaterial:restitutionCombineMode').Get() == 'max'
-    mesh = stage.GetPrimAtPath('/World/door/shape')
-    assert abs(mesh.GetAttribute('physxCollision:contactOffset').Get() - .00015) < 1e-9
-    assert 'PhysxCollisionAPI' in mesh.GetMetadata('apiSchemas').GetAppliedItems()
-    collider['rest_offset_m'] = .001
-    assert run(tmp_path, spec)['status'] == 'fail'
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
+    material = stage.GetPrimAtPath("/World/Physics/Materials/default")
+    assert material.GetAttribute("physxMaterial:restitutionCombineMode").Get() == "max"
+    mesh = stage.GetPrimAtPath("/World/door/shape")
+    assert abs(mesh.GetAttribute("physxCollision:contactOffset").Get() - 0.00015) < 1e-9
+    assert "PhysxCollisionAPI" in mesh.GetMetadata("apiSchemas").GetAppliedItems()
+    collider["rest_offset_m"] = 0.001
+    assert run(tmp_path, spec)["status"] == "fail"
 
 
 def test_dynamic_hidden_proxy_remains_pickable(tmp_path):
     spec = fixture(tmp_path)
     spec["bodies"][1]["colliders"][0].update(hide_visual=True)
     assert run(tmp_path, spec)["status"] == "pass"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
-    mesh = stage.GetPrimAtPath('/World/door/shape')
-    assert UsdGeom.Imageable(mesh).ComputeVisibility() == 'inherited'
-    assert UsdGeom.Imageable(mesh).ComputePurpose() == 'guide'
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
+    mesh = stage.GetPrimAtPath("/World/door/shape")
+    assert UsdGeom.Imageable(mesh).ComputeVisibility() == "inherited"
+    assert UsdGeom.Imageable(mesh).ComputePurpose() == "guide"
 
 
 def test_mapping_is_recomputed_not_loaded(tmp_path):
@@ -144,28 +150,40 @@ def test_internal_reference_and_decomposition_export(tmp_path):
     records_path.write_text(json.dumps(records))
     mapping = build_object_map(tmp_path)
     assert mapping["objects"]["door_proxy"] == str(proxy.GetPath())
-    spec["bodies"][1]["colliders"] = [{
-        "object": "door_proxy", "approximation": "convexDecomposition", "hide_visual": True,
-    }]
+    spec["bodies"][1]["colliders"] = [
+        {
+            "object": "door_proxy",
+            "approximation": "convexDecomposition",
+            "hide_visual": True,
+        }
+    ]
     assert run(tmp_path, spec)["status"] == "pass"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
     collider = stage.GetPrimAtPath(proxy.GetPath())
-    assert UsdPhysics.MeshCollisionAPI(collider).GetApproximationAttr().Get() == "convexDecomposition"
+    assert (
+        UsdPhysics.MeshCollisionAPI(collider).GetApproximationAttr().Get() == "convexDecomposition"
+    )
     # Moving-body proxies stay visible for direct simulator picking.
     assert UsdGeom.Imageable(collider).ComputeVisibility() == "inherited"
     assert UsdGeom.Imageable(collider).ComputePurpose() == "guide"
-    assert UsdGeom.Imageable(stage.GetPrimAtPath("/World/door/shape")).ComputeVisibility() == "inherited"
+    assert (
+        UsdGeom.Imageable(stage.GetPrimAtPath("/World/door/shape")).ComputeVisibility()
+        == "inherited"
+    )
     material, _ = UsdShade.MaterialBindingAPI(collider).ComputeBoundMaterial("physics")
     assert material.GetPrim().HasAPI(UsdPhysics.MaterialAPI)
 
     # The same render mesh can instead serve as the collider, without a duplicate.
-    spec["bodies"][1]["colliders"] = [{
-        "object": "door", "approximation": "convexDecomposition",
-    }]
+    spec["bodies"][1]["colliders"] = [
+        {
+            "object": "door",
+            "approximation": "convexDecomposition",
+        }
+    ]
     geometry.RemovePrim(group.GetPath())
     geometry.GetRootLayer().Save()
     assert run(tmp_path, spec)["status"] == "pass"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
     stage.Reload()
     mesh = stage.GetPrimAtPath("/World/door/shape")
     assert mesh.HasAPI(UsdPhysics.CollisionAPI)
@@ -187,11 +205,11 @@ def test_validator_detects_modified_joint_frame(tmp_path):
 
     spec = fixture(tmp_path)
     assert run(tmp_path, spec)["status"] == "pass"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
     joint = UsdPhysics.RevoluteJoint.Get(stage, "/World/Physics/Joints/hinge")
     joint.GetLocalPos1Attr().Set(Gf.Vec3f(10, 0, 0))
     stage.GetRootLayer().Save()
-    report = validate_usd(tmp_path / "scene.usdc")
+    report = validate_usd(tmp_path / "scene.usda")
     assert report["status"] == "fail"
     assert any("frames disagree" in e for e in report["errors"])
 
@@ -208,7 +226,7 @@ def test_fixed_joint_and_dynamic_to_dynamic_frames(tmp_path):
         "anchor": "anchor",
     }
     assert run(tmp_path, spec)["status"] == "pass"
-    stage = Usd.Stage.Open(str(tmp_path / "scene.usdc"))
+    stage = Usd.Stage.Open(str(tmp_path / "scene.usda"))
     joint = UsdPhysics.FixedJoint.Get(stage, "/World/Physics/Joints/mount")
     assert str(joint.GetBody0Rel().GetTargets()[0]) == "/World/wall"
     assert joint.GetLocalPos0Attr().Get().GetLength() < 1e-5
@@ -216,9 +234,9 @@ def test_fixed_joint_and_dynamic_to_dynamic_frames(tmp_path):
 
 def test_initially_locked_joint_allows_equal_zero_limits(tmp_path):
     spec = fixture(tmp_path)
-    spec['joints'][0]['limits'] = [0, 0]
-    if 'drive' in spec['joints'][0]:
-        spec['joints'][0]['drive']['target_position'] = 0
-    assert run(tmp_path, spec)['status'] == 'pass'
-    spec['joints'][0]['limits'] = [1, -1]
-    assert run(tmp_path, spec)['status'] == 'fail'
+    spec["joints"][0]["limits"] = [0, 0]
+    if "drive" in spec["joints"][0]:
+        spec["joints"][0]["drive"]["target_position"] = 0
+    assert run(tmp_path, spec)["status"] == "pass"
+    spec["joints"][0]["limits"] = [1, -1]
+    assert run(tmp_path, spec)["status"] == "fail"

@@ -6,6 +6,8 @@
   "required": ["id", "environment", "objects"],
   "properties": {
     "inputs": {"type":"object", "additionalProperties":{"type":"string", "minLength":1}},
+    "export": {"type":"object", "properties":{"format":{"enum":["usd","mjcf","all"]}}, "additionalProperties":false},
+    "passages": {"$ref":"task.schema.json#/properties/passages"},
     "assembly": {"$ref": "assembly.schema.json"},
     "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
     "environment": {"type": "string", "enum": ["tabletop", "home", "office", "supermarket", "other"]},
