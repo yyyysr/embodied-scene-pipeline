@@ -84,6 +84,20 @@
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
           },
+          "collision": {
+            "type": "object",
+            "properties": {
+              "method": {"enum":["auto","coacd","primitive","sdf","custom"]},
+              "shape": {"enum":["box","sphere","cylinder"]},
+              "authorization": {"type":"string","minLength":1},
+              "resolution": {"type":"integer","minimum":8},
+              "contact_offset_m": {"type":"number","exclusiveMinimum":0},
+              "rest_offset_m": {"type":"number","minimum":0},
+              "parameters": {"$ref":"#/properties/bodies/items/properties/colliders/items/properties/parameters"}
+            },
+            "required":["method"],
+            "additionalProperties":false
+          },
           "colliders": {
             "type": "array",
             "items": {
@@ -94,7 +108,7 @@
                   "pattern": "^[a-z][a-z0-9_]*$"
                 },
                 "approximation": {
-                  "description": "Unless the user specifies otherwise, use simple colliders for basic spheres/cylinders/boxes and coacd for other assets. Precision fits prefer target-specific SDF, which requires separate backend integration and is not supported by this enum. convexDecomposition is an allowed fallback if CoACD fails; record the reason in review/report.json.",
+                  "description": "Explicit adapter hints subject to rigid-body policy." ,
                   "enum": [
                     "none",
                     "convexHull",
@@ -143,8 +157,7 @@
         "required": [
           "id",
           "object",
-          "type",
-          "colliders"
+          "type"
         ],
         "additionalProperties": false,
         "allOf": [

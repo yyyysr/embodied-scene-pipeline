@@ -6,6 +6,7 @@
   "required": ["id"],
   "properties": {
     "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+    "asset_id": {"type":"string","pattern":"^[a-z][a-z0-9_]*$"},
     "kind": {"type": "string"},
     "role": {"type": "string", "enum": ["structure", "task", "context", "decoration"]},
     "modeling_method": {"type": "string", "enum": ["blender", "generated_3d", "imported"]},

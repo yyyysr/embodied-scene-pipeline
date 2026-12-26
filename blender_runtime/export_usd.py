@@ -16,6 +16,8 @@ import numpy as np
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
+    parser.add_argument("--skip-usd", action="store_true")
+    parser.add_argument("--skip-mjcf", action="store_true")
     parser.add_argument("--exclude-cameras", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     output = args.output.resolve()
@@ -143,7 +145,16 @@ def main():
     bpy.context.view_layer.update()
     depsgraph = bpy.context.evaluated_depsgraph_get()
     surfaces = {}
+    arrays = {}
     for obj, record in zip(objects, records):
+        record["parent"] = obj.parent.name if obj.parent else None
+        record["world"] = [list(row) for row in obj.matrix_world]
+        if obj.type == "LIGHT":
+            record.update(
+                light_type=obj.data.type, color=list(obj.data.color), energy=obj.data.energy
+            )
+        if obj.type == "CAMERA":
+            record["fovy"] = float(np.degrees(obj.data.angle_y))
         if obj.type == "MESH":
             evaluated = obj.evaluated_get(depsgraph)
             mesh = evaluated.to_mesh()
@@ -152,7 +163,45 @@ def main():
                 raise ValueError(f"Export mesh was not triangulated: {obj.name}")
             vertices = np.asarray(points, dtype=np.float64).reshape(-1, 3)
             indices = np.asarray([list(p.vertices) for p in mesh.polygons], dtype=np.int64)
-            surfaces["surface_" + obj.name] = vertices[indices.reshape(-1, 3)]
+            key = obj.name + "/"
+            arrays[key + "points"] = np.array([v.co[:] for v in mesh.vertices])
+            arrays[key + "faces"] = indices
+            arrays[key + "slots"] = np.array([f.material_index for f in mesh.polygons])
+            uv = mesh.uv_layers.active
+            if uv:
+                arrays[key + "uv"] = np.array([tuple(loop.uv) for loop in uv.data])
+            materials = []
+            for mat in mesh.materials:
+                item = {"rgba": list(mat.diffuse_color) if mat else [0.8, 0.8, 0.8, 1]}
+                if mat and mat.node_tree:
+                    for node in mat.node_tree.nodes:
+                        if node.type == "BSDF_PRINCIPLED":
+                            item["rgba"] = list(node.inputs["Base Color"].default_value)
+                            item["roughness"] = node.inputs["Roughness"].default_value
+                            item["metallic"] = node.inputs["Metallic"].default_value
+                            for link in node.inputs["Base Color"].links:
+                                image = getattr(link.from_node, "image", None)
+                                if image:
+                                    target = output / (
+                                        "image_" + str(bpy.data.images.find(image.name)) + ".png"
+                                    )
+                                    if not args.skip_mjcf and not target.exists():
+                                        # A render transform would bake display contrast into albedo.
+                                        if image.packed_file and image.packed_file.data.startswith(
+                                            b"\x89PNG"
+                                        ):
+                                            target.write_bytes(image.packed_file.data)
+                                        else:
+                                            copy = image.copy()
+                                            copy.file_format = "PNG"
+                                            copy.filepath_raw = str(target)
+                                            copy.save()
+                                            bpy.data.images.remove(copy)
+                                    item["image"] = target.name
+                materials.append(item)
+            record["materials"] = materials
+            if not args.skip_usd:
+                surfaces["surface_" + obj.name] = vertices[indices.reshape(-1, 3)]
             if points:
                 record["world_bounds"] = [
                     [min(p[i] for p in points) for i in range(3)],
@@ -160,7 +209,22 @@ def main():
                 ]
             evaluated.to_mesh_clear()
     # Temporary exchange evidence, removed with the shared export directory.
-    np.savez_compressed(output / "blender_surfaces.npz", **surfaces)
+    if not args.skip_usd:
+        np.savez(output / "blender_surfaces.npz", **surfaces)
+    np.savez(output / "meshes.npz", **arrays)
+    (output / "blender_objects.json").write_text(
+        json.dumps(
+            {
+                "blender_version": bpy.app.version_string,
+                "frame": 1,
+                "objects": records,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    if args.skip_usd:
+        return
     properties = bpy.ops.wm.usd_export.get_rna_type().properties
     options = {
         "filepath": str(output / "geometry.usdc"),
@@ -184,17 +248,6 @@ def main():
     result = bpy.ops.wm.usd_export(**options)
     if "FINISHED" not in result:
         raise RuntimeError(f"USD export failed: {result}")
-    (output / "blender_objects.json").write_text(
-        json.dumps(
-            {
-                "blender_version": bpy.app.version_string,
-                "frame": 1,
-                "objects": records,
-            },
-            indent=2,
-        ),
-        encoding="utf-8",
-    )
 
 
 if __name__ == "__main__":
