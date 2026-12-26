@@ -6,6 +6,7 @@
   "required": ["scene_id", "status", "checks", "findings"],
   "properties": {
     "scene_id": {"type": "string"},
+    "mjcf": {"type":"object"},
     "usd": {
       "type": "object",
       "required": ["status"],
