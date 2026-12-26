@@ -42,5 +42,5 @@ owns packaging; common gravity and units remain in `physics.yaml`.
 
 Keep editable inputs in `input/`, `specs/` and `source/`. Build outputs are
 `build/scene.blend`, selected review images, one `review/report.json`, and
-`exports/scene.usdc` with only referenced `textures/`. Geometry and binding
+`exports/usd/scene.usda` with referenced assets and textures. Geometry and binding
 declarations belong inside USD; interchange files use temporary storage.

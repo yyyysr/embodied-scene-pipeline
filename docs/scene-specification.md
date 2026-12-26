@@ -27,7 +27,7 @@ entity's `semantic_owner`. Use
 internal rigid root, collider or joint anchor in `physics.yaml`. References carry
 ownership and a stable `reference_id`, while task roles belong to entities.
 The author establishes parenting before export. See
-[USD physics](usd-physics.md#entity-and-representation-hierarchy) for shared meshes
+[USD physics](asset-delivery.md) for shared meshes
 and separate visual/collision representations.
 
 ## Appearance intent

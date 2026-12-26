@@ -7,9 +7,9 @@
 3. **Modeling source**: Blender Python generated or edited by agents.
 4. **Build products**: `.blend`, meshes, textures, and provider outputs.
 5. **Review evidence**: diagnostic renders and machine-readable reports.
-6. **Exports**: native Blender geometry and in-memory pxr physics combined into
-   one scene.usdc plus referenced textures. Temporary interchange is cleaned up;
-   final-file checks merge into review/report.json.
+6. **Exports** follow [asset delivery](asset-delivery.md). Extract evaluated geometry
+   once, resolve collisions per body, assemble and validate the selected packages,
+   and merge static evidence into review/report.json.
 7. **User validation**: Isaac Sim visual and dynamic checks performed by the user.
 
 ## Key boundary

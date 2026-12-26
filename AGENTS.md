@@ -16,7 +16,7 @@ Build reproducible Blender scenes for embodied-AI tasks from text and optional r
 ## Required workflow
 
 1. Read `docs/project-context.md` and the applicable YAML specifications.
-2. Preserve original user input under `workspaces/<id>/input/`.
+2. Reference existing evidence in place via scene.yaml inputs. Only persist transient evidence under input/.
 3. For tabletop references, apply `docs/background-generation.md` before any
    image-editing or 3DGS provider call; skip optional generation when static
    visual context is absent or unnecessary.
@@ -53,12 +53,9 @@ Build reproducible Blender scenes for embodied-AI tasks from text and optional r
 - Use a 3D-generation provider for assets whose curved or organic geometry would otherwise be low quality.
 - Use 3DGS only for non-interactive visual context. Never represent collision-critical or manipulable geometry solely as 3DGS.
 - Store dimensions in meters and use Z-up coordinates.
-- Unless the user specifies otherwise, use simple collision shapes for basic
-  geometry (spheres, cylinders, boxes), prefer target-specific SDF for precision
-  fits (such as threaded nuts/bolts and tight insertions), and default to offline
-  `coacd` for other assets, static or moving. SDF requires backend integration;
-  see `docs/usd-physics.md` for current support limits. `convexDecomposition` is
-  an allowed fallback when CoACD fails; record the reason in review/report.json.
+- Apply [collision policy](docs/collision-proxies.md) per rigid body. Auto-fit one
+  primitive for matching solids, default to CoACD otherwise, specify SDF for
+  precision fits. Manual compound proxies require explicit user authorization.
 - Define operable assets and their functional interiors before modeling; follow
   create-scene's appliance and initial-lighting guidance. Review with formal
   lighting and follow review-scene's rules for image reuse.
@@ -72,9 +69,9 @@ Build reproducible Blender scenes for embodied-AI tasks from text and optional r
 
 ## Delivery and output discipline
 
-- The default build continues through native USD export and pxr physics authoring.
+- Follow docs/asset-delivery.md. Default to both USD and MJCF. Keep RL logic downstream.
   Geometry-only work is an explicit exception. Read docs/usd-physics.md.
-- Deliver exports/scene.usdc and its referenced textures only. Keep semantic names,
+- Deliver independent exports/usd/ and exports/mjcf/ packages unless one is selected. Keep semantic names,
   parent hierarchy and formal lighting. Prepare physics semantics during modeling.
 - Keep one review/report.json; no default hashes, manifests, duplicate JSON scene
   data, backup exports or review iteration archives. Inspect the final USD directly.

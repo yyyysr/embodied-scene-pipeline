@@ -78,7 +78,7 @@ The agent should:
 7. Save once the source frame, relative scale, support placement and task-facing
    views are coherent. Saving writes the two transforms into `specs/scene.yaml`.
    Reopen the editor and verify that the same composition is reconstructed.
-8. Export and inspect the actual `exports/scene.usdc`. Confirm one Gaussian field,
+8. Export and inspect the actual `exports/usd/scene.usda`. Confirm one Gaussian field,
    unchanged task-body/collider counts, meter/Z-up stage metadata, resolved assets,
    and the expected nested background transforms. Isaac Sim dynamics remain a user
    validation step.
@@ -125,12 +125,7 @@ default 180° X rotation without verifying the source.
 
 ## Delivery and checks
 
-The final `exports/scene.usdc` embeds the Gaussian field and interactive geometry,
-materials, lights and physics. It no longer references an SPZ or intermediate USD.
-Image textures remain sibling resources; a literally single-file texture package
-would require a separate USDZ delivery mode, not implemented here.
-
-The flattened final stage is represented as:
+The editor exports USD explicitly. The composed stage includes the Gaussian field and asset references.
 
 ```text
 /World                                      (default prim, meter, Z-up)
@@ -145,17 +140,7 @@ The flattened final stage is represented as:
   ...                                        materials, colliders and rigid bodies
 ```
 
-Publishing flattens the temporary Gaussian USD reference, so the final USDC contains
-the Gaussian arrays directly and does not depend on the source SPZ or an intermediate
-background USD. The placement Xforms remain authored and inspectable rather than
-baking the alignment into millions of points. Explicit task geometry retains its
-semantic hierarchy and pxr-authored physics.
-
-“One combined scene file” therefore means one authoritative `scene.usdc` containing
-both 3DGS and explicit scene/physics data. Raster material textures are still the
-documented sibling `exports/textures/` resources. If delivery must be literally one
-filesystem file including textures, add a USDZ packaging mode; current delivery does
-not claim that property.
+The background is embedded and asset paths remain relative. Copy exports/usd/ as a unit.
 
 Existing static USD checks are extended with Gaussian array/SH checks and transform
 validation. Python and TypeScript test the same asymmetric coordinate example.

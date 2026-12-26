@@ -24,7 +24,7 @@ description: Validate and visually review a generated embodied-AI Blender scene.
 6. Classify findings as blocking, major, or cosmetic and cite the affected semantic identifiers.
    Inspect generated convex parts or sections using `docs/collision-proxies.md`;
    bounds agreement alone does not establish usable free space.
-   For Boolean openings, inspect the shared export's surface-fidelity and task.yaml
+   For Boolean openings, inspect the shared export's surface-fidelity and scene.yaml
    `passages` results. Declare separate checks for visual and collision geometry;
    inspect final USD hole closeups/sections because Blender previews alone can hide
    tessellation differences. See `docs/usd-physics.md` for check limitations.
@@ -33,7 +33,7 @@ description: Validate and visually review a generated embodied-AI Blender scene.
 7. Propose changes to YAML or Blender Python, not opaque manual edits.
 8. Rebuild from source after repairs. Update one review/report.json; retain separate
    iterations only when a concrete comparison needs them.
-9. Inspect the final exports/scene.usdc directly for naming, hierarchy, physics,
+9. Inspect the final exports/usd/scene.usda directly for naming, hierarchy, physics,
    bound surface materials and effective light attributes. Compare material
    channels, texture color spaces and environment/local lights with their resolved
    intent using `docs/usd-physics.md`. Record attribute conformance separately from

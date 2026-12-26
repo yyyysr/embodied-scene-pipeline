@@ -6,8 +6,8 @@ description: Create or rebuild an embodied-AI Blender scene from a task descript
 # Create scene
 
 1. Read the root `AGENTS.md`, `docs/project-context.md`, and `docs/scene-specification.md`.
-2. Preserve the original prompt and reference images under the workspace `input/` directory.
-3. Create and validate `specs/task.yaml` and `specs/scene.yaml` before generating geometry.
+2. Reference existing evidence in place using scene.yaml inputs. Store only transient inputs in input/.
+3. Create and validate `specs/scene.yaml` before generating geometry.
    Establish material intent per asset/part and the target renderer's formal
    lighting configuration. Use [references/lighting.md](references/lighting.md)
    to resolve environment defaults and explicit overrides in `specs/lighting.yaml`;
@@ -41,23 +41,15 @@ description: Create or rebuild an embodied-AI Blender scene from a task descript
 10. Build from a clean scene and save generated results under `build/`.
 11. Prepare `specs/physics.yaml` and physical assembly hierarchy during modeling,
     following the hierarchy and collision selection guidance in `docs/usd-physics.md`.
-    Register entities separately from internal geometry references; choose shared
-    meshes or dedicated proxies according to contact needs and functional space.
-    Unless the user specifies otherwise, use simple collision shapes for basic
-    spheres/cylinders/boxes, prefer target-specific SDF for precision fits such as
-    nuts/bolts and tight insertions, and default to offline CoACD for other assets.
-    Respect the current SDF integration limits in `docs/usd-physics.md`.
-    Prepare triangle sources without visual decorations using `docs/collision-proxies.md`.
-    If CoACD fails, `convexDecomposition` is an allowed fallback; update physics.yaml
-    and record the reason in review/report.json rather than silently changing it.
-    Mark dedicated proxies with `hide_visual: true` for USD guide representation;
-    shared appearance/collision geometry retains its visual materials and purpose.
+    Follow docs/asset-delivery.md and docs/collision-proxies.md. Give repeated
+    instances a shared asset_id. Resolve the whole body under auto or use SDF
+    for precision fits. No manual proxy construction without user authorization.
 12. Invoke `review-scene` for geometry/visual review, then `export-scene` for final
-    USD delivery. The shared run_blender.py command runs build and export together;
+    USD and MJCF delivery. The shared run_blender.py command runs build and export together;
     use --geometry-only only when the user requests that boundary.
 
 For task-critical Boolean holes or insertion paths, declare visual and collision
-`passages` in task.yaml using `docs/usd-physics.md`. The shared exporter triangulates
+`passages` in scene.yaml using `docs/usd-physics.md`. The shared exporter triangulates
 evaluated geometry without changing the editable source; verify the modeled holes
 before export and their final USD surfaces after export.
 

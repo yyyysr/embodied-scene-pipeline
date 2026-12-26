@@ -27,5 +27,5 @@ mass against physical dimensions and density.
 
 Model with workspace Blender Python and registered references. Use the shared
 build/export commands to write typed USD declarations and reopen the final
-candidate for the checks in `validation.md`. Deliver `exports/scene.usdc` and
+candidate for the checks in `validation.md`. Select --format usd and deliver `exports/usd/scene.usda` with its assets and
 referenced textures; summarize evidence in `review/report.json`.

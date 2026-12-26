@@ -31,9 +31,11 @@ Agent-native pipeline for building embodied-AI scenes with Blender. The first mi
 2. Create a virtual environment and run `pip install -e '.[dev]'`.
 3. Export `BLENDER_BIN` if Blender is not on `PATH`.
 4. Run `python scripts/init_workspace.py tabletop_demo`.
-5. Fill scene/task/physics YAML and the modeling source, then run
+5. Fill scene/physics YAML and the modeling source, then run
    `python scripts/run_blender.py workspaces/tabletop_demo/specs/scene.yaml`.
-   This builds, reviews and delivers `exports/scene.usdc` plus textures.
+   Default delivery includes `exports/usd/scene.usda` and `exports/mjcf/scene.xml`.
+   Use `--format usd` or `--format mjcf` for a single package.
+   See [asset delivery](docs/asset-delivery.md).
    For an existing modeled scene use `python scripts/export_scene.py workspaces/<id>`.
    `--geometry-only` explicitly stops before USD; `--debug` retains USD intermediates.
 
@@ -53,6 +55,6 @@ Optional Isaac Sim soft-body and cloth construction is documented in
 [Isaac Sim deformables](docs/isaacsim-deformables/README.md), with two small
 rebuildable examples. Enable it in physics.yaml. Host-side OpenUSD authors materials,
 bind declarations and source-mesh generation settings; the platform generates volume
-meshes before simulation. Final delivery is one scene.usdc plus referenced textures.
+meshes before simulation. Select `--format usd` for Isaac Sim deformables.
 
 User input is immutable evidence. YAML specifications are scene intent. Blender Python is the reproducible implementation. Generated `.blend` files and renders are build products, not the sole source of truth.

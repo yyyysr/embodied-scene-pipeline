@@ -2,7 +2,7 @@
 
 ## Build loop
 
-1. Parse input evidence into `task.yaml` and a semantic `scene.yaml` draft.
+1. Parse input evidence into a semantic `scene.yaml` draft.
 2. Assign stable identifiers and record uncertain floorplan assumptions. Resolve
    per-part material intent and formal lighting for the intended renderer using
    the appearance guidance in `docs/scene-specification.md`.
@@ -25,7 +25,7 @@
 12. Validate and render overview, top, and task views.
 13. Review evidence and prioritize blocking, major, and cosmetic defects.
 14. Synchronize accepted discoveries into specifications or source and rebuild.
-15. Export native USD, map resolved appearance settings and author physics through
+15. Follow `docs/asset-delivery.md` to export USD and MJCF through
     the shared delivery pipeline. Compare the final USD with the specifications
     using `docs/usd-physics.md`; record static conformance separately from the
     user's target-renderer and dynamic acceptance.

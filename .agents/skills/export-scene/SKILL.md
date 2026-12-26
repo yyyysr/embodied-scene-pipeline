@@ -1,11 +1,11 @@
 ---
 name: export-scene
-description: Export a modeled Blender scene as one USD delivery with pxr physics and static validation. Use after modeling or when rebuilding an existing scene's USD output.
+description: Export a modeled Blender scene as independent USD and MJCF packages with static validation. Use after modeling or when rebuilding an existing scene's USD output.
 ---
 
 # Export scene
 
-Read `docs/usd-physics.md` and the workspace scene/task/physics and lighting
+Read `docs/asset-delivery.md`, `docs/mjcf-physics.md`, `docs/usd-physics.md` and the workspace scene/physics and lighting
 specifications. Resolve material and lighting intent before export using the
 material normalization guidance in `docs/generated-assets.md` and the defaults
 in [../create-scene/references/lighting.md](../create-scene/references/lighting.md).
@@ -16,7 +16,7 @@ source or configuration if missing; do not invent a parallel JSON scene descript
 The shared exporter triangulates evaluated meshes in its export-only process and
 checks triangle-surface fidelity against final USD. Do not rely on bounds alone or
 add per-case exporters to work around Boolean tessellation. For task-critical holes,
-declare visual and collision `passages` in task.yaml using `docs/usd-physics.md`;
+declare visual and collision `passages` in scene.yaml using `docs/usd-physics.md`;
 inspect final USD opening evidence as well as Blender previews.
 Opening an asset must already reveal its intended functional interior in Blender;
 adding a joint downstream cannot repair a solid or incorrectly modeled body.
@@ -31,12 +31,8 @@ Use the shared entry point:
 
 For `coacd`, follow `docs/collision-proxies.md`. The shared exporter creates explicit
 convex parts; inspect actual parts for task-critical support and openings.
-Unless the user specifies otherwise, use simple collision shapes for basic
-spheres/cylinders/boxes, prefer target-specific SDF for precision fits subject to
-the current integration limits, and default to `coacd` for other assets.
-If CoACD fails, `convexDecomposition` is an allowed fallback; update physics.yaml
-and record the reason in review/report.json. Preserve existing explicit
-configurations when only exporting.
+Fit one primitive per complete body or use CoACD. Request SDF for precision fits.
+Only explicit user authorization permits custom proxies. Preserve functional space.
 Dedicated proxies use guide purpose, inherited visibility and physics-only binding;
 shared visual/collision meshes retain appearance. Verify these in the final USD.
 
@@ -58,7 +54,7 @@ For an untextured environment, verify the effective texture asset is unset/empty
 and package only remaining referenced textures. See the appearance acceptance
 criteria in `docs/usd-physics.md`; correct source/specification mismatches before delivery.
 
-Deliver exports/scene.usdc and referenced textures. Query this final USD to debug.
+Deliver exports/usd/ and exports/mjcf/ by default. Select --format usd or mjcf when requested. Use --format usd for deformables.
 Keep one review/report.json. Use --debug only for a concrete investigation; do not
 add hashes, manifests, permanent intermediate layers or duplicate reports.
 
