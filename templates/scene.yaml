@@ -16,5 +16,6 @@ world:
   # background_asset: generated_assets/backgrounds/iteration_001/world_full_res.spz
   # environment_image: generated_assets/backgrounds/iteration_001/world_pano.png
   ambient_color: [0.05, 0.05, 0.05]
+# inputs: {request: intro/request.md, images: photos/}
 rooms: []
 objects: []

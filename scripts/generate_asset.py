@@ -26,15 +26,6 @@ MODES = (
 )
 
 
-def _workspace_path(workspace: Path, value: Path, label: str) -> Path:
-    resolved = value.resolve() if value.is_absolute() else (workspace / value).resolve()
-    try:
-        resolved.relative_to(workspace)
-    except ValueError as error:
-        raise ValueError(f"{label} must stay inside the workspace: {value}") from error
-    return resolved
-
-
 def _reference_prompt(prompt: str, *, source_conditioned: bool) -> str:
     action = (
         f"Reconstruct only this target object from the input image: {prompt}."
@@ -135,7 +126,7 @@ def main() -> None:
                     raise ValueError(
                         "--source-image is required when no reusable reference.png exists"
                     )
-                source = _workspace_path(workspace, args.source_image, "source image")
+                source = (workspace / args.source_image).resolve(strict=True)
                 reference = (
                     FalImageEditor(provider=image_provider)
                     .edit(

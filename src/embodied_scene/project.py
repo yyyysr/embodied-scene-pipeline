@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .config import repository_root
 
-WORKSPACE_DIRECTORIES = ("input", "specs", "source", "build", "review", "exports")
+WORKSPACE_DIRECTORIES = ("specs", "source", "build", "review", "exports")
 
 
 def create_workspace(scene_id: str, root: Path | None = None, force: bool = False) -> Path:
@@ -21,12 +21,7 @@ def create_workspace(scene_id: str, root: Path | None = None, force: bool = Fals
         (workspace / relative).mkdir(parents=True, exist_ok=True)
 
     templates = repository / "templates"
-    shutil.copy2(templates / "task.yaml", workspace / "specs" / "task.yaml")
     shutil.copy2(templates / "scene.yaml", workspace / "specs" / "scene.yaml")
     shutil.copy2(templates / "physics.yaml", workspace / "specs" / "physics.yaml")
     shutil.copy2(templates / "build_scene.py", workspace / "source" / "build_scene.py")
-    (workspace / "input" / "prompt.md").write_text(
-        "# Original request\n\nReplace this text with the user's unmodified request.\n",
-        encoding="utf-8",
-    )
     return workspace

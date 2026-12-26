@@ -23,7 +23,7 @@ Record the resolved reason in `scene.yaml`; do not infer it again during build.
 
 ## Clean-plate contract
 
-Preserve the source image under `input/references/`. A derived clean plate goes
+Keep the read-only source image at its existing path. A derived clean plate goes
 under the selected `generated_assets/backgrounds/iteration_NNN/` directory.
 It must preserve image dimensions, aspect ratio, camera viewpoint, perspective,
 architectural boundaries, and lighting while removing explicitly enumerated

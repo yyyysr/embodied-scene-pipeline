@@ -64,14 +64,14 @@ def main() -> None:
     workspace = args.workspace.resolve()
     if not workspace.is_dir():
         raise SystemExit(f"Workspace does not exist: {workspace}")
-    image = _inside_workspace(workspace, args.image, "input image")
+    image = (workspace / args.image).resolve(strict=True)
     preferred = image.parent if image.parent.name.startswith("iteration_") else None
     output = _output_directory(
         workspace, args.output, preferred if args.command == "world" else None
     )
 
     if args.command == "clean-plate":
-        mask = _inside_workspace(workspace, args.mask, "mask image") if args.mask else None
+        mask = (workspace / args.mask).resolve(strict=True) if args.mask else None
         provider = args.provider or defaults["clean_plate"]["fal_provider"]
         result = FalImageEditor(provider=provider).create_clean_plate(
             CleanPlateRequest(image, args.prompt, output, mask)

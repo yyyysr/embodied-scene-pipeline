@@ -24,4 +24,9 @@ def validate_specification(data_path: Path, schema_name: str, root: Path | None 
     schema = resources[schema_path.resolve().as_uri()].contents
     data = load_yaml(data_path)
     jsonschema.Draft202012Validator(schema, registry=registry).validate(data)
+    if schema_name == "scene.schema.json":
+        for key, source in data.get("inputs", {}).items():
+            path = data_path.resolve().parents[1] / source
+            if not path.exists():
+                raise ValueError(f"Missing input {key}: {path}")
     return data
