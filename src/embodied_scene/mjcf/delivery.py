@@ -42,6 +42,14 @@ def visuals(build, assets, links, folder, root, hidden):
         v, f = build.local(name, owner)
         slots = build.arrays[name + "/slots"]
         uv = build.arrays.get(name + "/uv")
+        # Inverse transpose for normals (row vectors), including nonuniform scale.
+        transform = np.linalg.inv(frame(build.nodes[owner]["world"])) @ build.nodes[name]["world"]
+        normals = build.arrays[name + "/normals"] @ np.linalg.inv(transform[:3, :3])
+        normals /= np.maximum(np.linalg.norm(normals, axis=-1, keepdims=True), 1e-12)
+        if np.linalg.det(transform[:3, :3]) < 0:
+            normals = normals[:, ::-1]
+            if uv is not None:
+                uv = uv.reshape(-1, 3, 2)[:, ::-1]
         mats = build.nodes[name]["materials"]
         for slot in np.unique(slots):
             material = mats[slot] if slot < len(mats) else {}
@@ -50,7 +58,7 @@ def visuals(build, assets, links, folder, root, hidden):
             coords = None if uv is None else uv.reshape(-1, 3, 2)[mask]
             groups.setdefault(
                 (owner, json.dumps(material, sort_keys=True), uv is not None), []
-            ).append((v[points], indices.reshape(-1, 3), coords))
+            ).append((v[points], indices.reshape(-1, 3), coords, normals[mask]))
     for offset, ((owner, material, has_uv), parts) in enumerate(groups.items()):
         body = links[owner]
         mat = json.loads(material)
@@ -60,7 +68,7 @@ def visuals(build, assets, links, folder, root, hidden):
         texture_coords = np.concatenate([p[2] for p in parts]) if has_uv else None
         key = "mesh" if not offset else f"mesh_{offset:03d}"
         path = f"visual/{key}.obj"
-        obj(folder / path, (v, f), texture_coords)
+        obj(folder / path, (v, f), texture_coords, np.concatenate([p[3] for p in parts]))
         add(assets, "mesh", file=path, name=key, inertia="shell")
         attrs = {}
         if mat:

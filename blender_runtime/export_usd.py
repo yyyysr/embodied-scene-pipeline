@@ -167,6 +167,10 @@ def main():
             arrays[key + "points"] = np.array([v.co[:] for v in mesh.vertices])
             arrays[key + "faces"] = indices
             arrays[key + "slots"] = np.array([f.material_index for f in mesh.polygons])
+            if not args.skip_mjcf:
+                normals = np.empty(len(mesh.loops) * 3, dtype=np.float32)
+                mesh.corner_normals.foreach_get("vector", normals)
+                arrays[key + "normals"] = normals.reshape(-1, 3, 3)
             uv = mesh.uv_layers.active
             if uv:
                 arrays[key + "uv"] = np.array([tuple(loop.uv) for loop in uv.data])

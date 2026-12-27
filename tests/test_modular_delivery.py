@@ -105,6 +105,8 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     mjcf.rename(tmp_path / "moved")
     model = mujoco.MjModel.from_xml_path(str(tmp_path / "moved/scene.xml"))
     assert model.ngeom == 6 and model.nq == 14
+    visual_meshes = model.geom_dataid[model.geom_group == 2]
+    assert all(model.mesh_normalnum[i] == 3 * model.mesh_facenum[i] for i in visual_meshes)
     colliders = model.geom_rgba[model.geom_group == 3]
     assert len(colliders) == 3
     for i in range(model.ngeom):
