@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import mujoco
+import numpy as np
 import pytest
 import yaml
 from PIL import Image
@@ -124,7 +125,15 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     assert key.type == mujoco.mjtLightType.mjLIGHT_DIRECTIONAL
     assert fill.type == mujoco.mjtLightType.mjLIGHT_SPOT
     visual_meshes = model.geom_dataid[model.geom_group == 2]
-    assert all(model.mesh_normalnum[i] == 3 * model.mesh_facenum[i] for i in visual_meshes)
+    for i in visual_meshes:
+        # Each cube retains six flat faces and distinct UVs at shared vertices.
+        assert model.mesh_normalnum[i] == 6
+        assert model.mesh_vertnum[i] < model.mesh_texcoordnum[i] < 3 * model.mesh_facenum[i]
+        start = model.mesh_faceadr[i]
+        faces = slice(start, start + model.mesh_facenum[i])
+        normals = model.mesh_facenormal[faces]
+        assert np.all(normals == normals[:, :1])
+        assert len(np.unique(normals)) == 6
     colliders = model.geom_rgba[model.geom_group == 3]
     assert len(colliders) == 3
     for i in range(model.ngeom):

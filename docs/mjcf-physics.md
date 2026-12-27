@@ -7,7 +7,8 @@ publication. A successful compile establishes loadability, not contact stability
 Use the optional physics.yaml `mjcf` mapping to set timestep, solver, iterations and integrator.
 The scene registers models and uses frame placements and prefixed attachments.
 Meshes use local meters. Visual geoms disable contact and density. Each material
-slot can require a separate OBJ. Direct base-color images are copied locally.
+slot can require a separate OBJ. OBJ files index equal normals and UVs independently
+to preserve hard edges and seams. Direct base-color images are copied locally.
 Bake complex procedural shading before export. Light and camera appearance can
 differ across renderers. Gaussian splats and Isaac deformables are USD-specific.
 
