@@ -105,6 +105,13 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     mjcf.rename(tmp_path / "moved")
     model = mujoco.MjModel.from_xml_path(str(tmp_path / "moved/scene.xml"))
     assert model.ngeom == 6 and model.nq == 14
+    colliders = model.geom_rgba[model.geom_group == 3]
+    assert len(colliders) == 3
+    for i in range(model.ngeom):
+        if model.geom_group[i] == 3:
+            is_box = model.geom_type[i] == mujoco.mjtGeom.mjGEOM_BOX
+            expected = [0.15, 0.45, 1, 0.5] if is_box else [0.2, 0.8, 0.3, 0.5]
+            assert model.geom_rgba[i] == pytest.approx(expected)
     usd.rename(tmp_path / "usd_only")
     stage = Usd.Stage.Open(str(tmp_path / "usd_only/scene.usda"))
     assert sum(p.GetName() == "hull_000" for p in stage.Traverse()) == 2

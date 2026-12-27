@@ -11,6 +11,10 @@ slot can require a separate OBJ. Direct base-color images are copied locally.
 Bake complex procedural shading before export. Light and camera appearance can
 differ across renderers. Gaussian splats and Isaac deformables are USD-specific.
 
+In the MuJoCo viewer, press `2` to toggle visuals and `3` to toggle colliders.
+Group 3 is hidden by default. The half-transparent colors identify primitives
+(blue), CoACD (green), SDF input meshes (orange) and custom proxies (gray).
+
 Dynamic bodies need positive mass and closed geometry for inferred inertia.
 Inertia assumes uniform density. Avoid overlapping solids for mass computation.
 Friction uses the dynamic sliding coefficient. Restitution has no direct one-to-one

@@ -2,6 +2,14 @@ from xml.etree.ElementTree import SubElement as add
 
 from .geometry import obj, vec
 
+# Group 3 controls visibility. Keep diagnostic colors visible when enabled.
+COLLISION_RGBA = {
+    "primitive": "0.15 0.45 1 0.5",
+    "coacd": "0.2 0.8 0.3 0.5",
+    "sdf": "1 0.5 0.1 0.5",
+    "custom": "0.7 0.7 0.7 0.5",
+}
+
 
 def collision(build, assets, element, folder, name, offset):
     b = build.bodies[name]
@@ -9,8 +17,8 @@ def collision(build, assets, element, folder, name, offset):
     friction = build.physics["materials"][b.get("material", build.physics["default_material"])][
         "dynamic_friction"
     ]
-    attrs = {"group": "3", "rgba": "0 0 0 0", "friction": f"{friction} 0.005 0.0001"}
     method = plan["method"]
+    attrs = {"group": "3", "rgba": COLLISION_RGBA[method], "friction": f"{friction} 0.005 0.0001"}
     if method == "primitive":
         kind, center, size = plan["shape"]
         add(element, "geom", type=kind, pos=vec(center), size=vec(size), **attrs)
