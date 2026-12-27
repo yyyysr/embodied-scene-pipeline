@@ -11,12 +11,16 @@ Both support `--format all|usd|mjcf`. The command line overrides scene.yaml
 `export.format`, which defaults to `all`. The USD scene editor requests USD explicitly.
 Use `--geometry-only` on run_blender to stop after Blender review.
 
-Existing evidence stays read-only at its original location. Reference existing files
-and directories in scene.yaml, relative to the workspace or with absolute paths.
-Only persist transient uploads and original conversation text in input/ as needed.
+Use `input/` only for the original chat prompt and transient attachments.
+In `scene.yaml`, choose descriptive input keys and prefer workspace-relative
+paths. Absolute paths are also supported.
 
 ```yaml
-inputs: {request: intro/request.md, photos: photos/}
+inputs:
+  prompt: input/prompt.md
+  left_camera: 现场采集/左侧相机/
+  video: reference.mp4
+  dimensions: dimensions.txt
 export: {format: all}
 ```
 

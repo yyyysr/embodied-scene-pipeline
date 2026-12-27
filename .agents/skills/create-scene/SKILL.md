@@ -6,7 +6,11 @@ description: Create or rebuild an embodied-AI Blender scene from a task descript
 # Create scene
 
 1. Read the root `AGENTS.md`, `docs/project-context.md`, and `docs/scene-specification.md`.
-2. Reference existing evidence in place using scene.yaml inputs. Store only transient inputs in input/.
+2. Start with user-specified paths. If only a workspace is given, inspect loose
+   files and nested folders. Treat specs/ and source/ as configuration and code.
+   Skip build/, review/, exports/ and generated_assets/ unless explicitly referenced.
+   Ask only when intent remains unclear. Save the chat prompt per AGENTS.md,
+   register it as `inputs.prompt` in scene.yaml, and verify all input paths.
 3. Create and validate `specs/scene.yaml` before generating geometry.
    Establish material intent per asset/part and the target renderer's formal
    lighting configuration. Use [references/lighting.md](references/lighting.md)
