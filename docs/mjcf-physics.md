@@ -24,3 +24,23 @@ Check the resulting contact behavior on the intended MuJoCo installation.
 The adapter supports free roots, fixed-base joints, joint trees within an asset and passive damping.
 Do not infer actuator behavior from a USD drive. Unsupported articulation or
 extension configurations should fail explicitly. Use USD for Isaac-specific content.
+
+## Viewer lighting
+
+With scene lights, the headlight supplies ambient light only (0.30). Blender
+power ratios set diffuse gains, capped at 0.65 per light and 1.16 in total
+before overrides. Only the strongest light casts shadows by default.
+Shadow-casting area lights use their direction as parallel light to avoid
+wide-cone shadow artifacts. Other area lights use broad spot cones. With no lights or MJCF
+lighting settings, MuJoCo keeps its default headlight.
+
+Optional `specs/lighting.yaml` overrides use exported light names. Diffuse
+and specular gains multiply each source RGB color. All gains range from 0 to 1.
+
+```yaml
+mjcf:
+  ambient: 0.35
+  lights:
+    Key: {diffuse: 0.6, specular: 0.14, castshadow: true}
+    Fill: {diffuse: 0.3, castshadow: false}
+```

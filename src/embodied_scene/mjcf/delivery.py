@@ -10,6 +10,7 @@ from embodied_scene.assets import frame, quaternion
 
 from .collision import collision
 from .geometry import obj, vec
+from .lighting import configure_lights
 
 add = ET.SubElement
 
@@ -152,7 +153,7 @@ def write_asset(build, folder, root, key):
     save(doc, folder / (key + ".xml"))
 
 
-def export_mjcf(build, directory):
+def export_mjcf(build, directory, lighting_path):
     if build.physics.get("extensions"):
         raise ValueError("Isaac Sim deformables require --format usd")
     directory.mkdir(parents=True)
@@ -186,19 +187,9 @@ def export_mjcf(build, directory):
         placement = add(world, "frame", **pose(frame(build.nodes[name]["world"])))
         add(placement, "attach", model=key, body="root", prefix=name + "__")
     for name, node in build.nodes.items():
-        matrix = frame(node["world"]) if node["type"] in ("LIGHT", "CAMERA") else None
         if node["type"] == "CAMERA":
-            add(world, "camera", name=name, **pose(matrix), fovy=str(node["fovy"]))
-        if node["type"] == "LIGHT":
-            add(
-                world,
-                "light",
-                name=name,
-                pos=vec(matrix[:3, 3]),
-                dir=vec(-matrix[:3, 2]),
-                diffuse=vec(node["color"]),
-                type={"SUN": "directional", "POINT": "point"}.get(node["light_type"], "spot"),
-            )
+            add(world, "camera", name=name, **pose(frame(node["world"])), fovy=str(node["fovy"]))
+    configure_lights(doc, world, build.nodes, lighting_path)
     model = save(doc, directory / "scene.xml")
     if build.meshes and not model.ngeom:
         raise ValueError("MJCF assembly lost its geometry")

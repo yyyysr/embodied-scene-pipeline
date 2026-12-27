@@ -29,6 +29,12 @@ def test_two_formats_one_decomposition(tmp_path, monkeypatch):
     source = tmp_path / "demo.py"
     source.write_text("""import bpy, sys
 bpy.data.objects.remove(bpy.data.objects["Cube"],do_unlink=True)
+bpy.data.objects["Light"].data.type="AREA"
+bpy.data.objects["Light"].data.energy=10
+bpy.ops.object.light_add(type="AREA",location=(0,0,4))
+bpy.context.object.name="Fill"
+bpy.context.object.data.energy=5
+bpy.context.object.data.color=(1,0.5,1)
 image=bpy.data.images.new("color",width=16,height=16)
 image.generated_color=(0.5,0.03,0.2,1)
 image.pack()
@@ -99,12 +105,24 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     assert color(usd) == color(mjcf)
     entry = usd / "scene.usda"
     timestamp = entry.stat().st_mtime_ns
+    (specs / "lighting.yaml").write_text(
+        "mjcf: {ambient: 0.25, lights: {Fill: {specular: 0.08}}}\n"
+    )
     result = export_scene(blend, path, tmp_path, format="mjcf")
     assert result["status"] == "pass", result
     assert timestamp == entry.stat().st_mtime_ns
     mjcf.rename(tmp_path / "moved")
     model = mujoco.MjModel.from_xml_path(str(tmp_path / "moved/scene.xml"))
     assert model.ngeom == 6 and model.nq == 14
+    assert model.vis.headlight.ambient == pytest.approx([0.25] * 3)
+    assert not model.vis.headlight.diffuse.any() and not model.vis.headlight.specular.any()
+    key, fill = model.light("Light"), model.light("Fill")
+    assert key.diffuse == pytest.approx([0.65] * 3)
+    assert fill.diffuse == pytest.approx([0.325, 0.1625, 0.325])
+    assert fill.specular == pytest.approx([0.08, 0.04, 0.08])
+    assert key.castshadow and not fill.castshadow
+    assert key.type == mujoco.mjtLightType.mjLIGHT_DIRECTIONAL
+    assert fill.type == mujoco.mjtLightType.mjLIGHT_SPOT
     visual_meshes = model.geom_dataid[model.geom_group == 2]
     assert all(model.mesh_normalnum[i] == 3 * model.mesh_facenum[i] for i in visual_meshes)
     colliders = model.geom_rgba[model.geom_group == 3]

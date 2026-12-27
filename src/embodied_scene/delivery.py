@@ -121,7 +121,9 @@ def export_scene(
                     backend = "mjcf"
                     from embodied_scene.mjcf.delivery import export_mjcf
 
-                    results["mjcf"] = export_mjcf(build, candidate / "mjcf")
+                    results["mjcf"] = export_mjcf(
+                        build, candidate / "mjcf", physics.with_name("lighting.yaml")
+                    )
                 if format != "mjcf":
                     backend = "usd"
                     results["usd"] = export_usd(
