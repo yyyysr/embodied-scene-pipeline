@@ -372,7 +372,7 @@ def validate_usd(scene_path: Path):
                 parent = parent.GetParent()
         if prim.HasAPI(UsdPhysics.CollisionAPI):
             counts["colliders"] += 1
-            if prim.IsA(UsdGeom.Mesh) and UsdGeom.Imageable(prim).ComputePurpose() == "guide":
+            if prim.IsA(UsdGeom.Gprim) and UsdGeom.Imageable(prim).ComputePurpose() == "guide":
                 if UsdGeom.Imageable(prim).ComputeVisibility() != "inherited":
                     errors.append(f"Guide collider has hidden ancestry: {prim.GetPath()}")
                 for purpose in ("", "preview", "full"):

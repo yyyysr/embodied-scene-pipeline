@@ -3,7 +3,8 @@
 import shutil
 from pathlib import Path
 
-from pxr import Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
+import numpy as np
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade, UsdUtils
 
 
 def localize_resources(layer, directory):
@@ -42,6 +43,42 @@ def new_stage(path):
     return stage
 
 
+def inline_bound(prim, mode):
+    """Replace a dedicated, flattened guide mesh in its own local frame."""
+    points = UsdGeom.Mesh(prim).GetPointsAttr()
+    xyz = np.asarray(points.Get(), dtype=float)
+    if points.GetNumTimeSamples() or xyz.ndim != 2 or not xyz.size or not np.isfinite(xyz).all():
+        raise ValueError(f"Expected static finite bound geometry: {prim.GetPath()}")
+    center = (xyz.min(0) + xyz.max(0)) / 2
+    half = np.ptp(xyz, axis=0) / 2
+    radius = np.linalg.norm(xyz - center, axis=1).max()
+    box = mode == "boundingCube"
+    if (box and half.min() <= 0) or radius <= 0:
+        raise ValueError(f"Degenerate collision bound: {prim.GetPath()}")
+    # Preserve all existing transforms, bindings, offsets and collision settings.
+    mesh_attrs = set(UsdGeom.Mesh.GetSchemaAttributeNames()) - set(
+        UsdGeom.Gprim.GetSchemaAttributeNames()
+    )
+    for attr in prim.GetAuthoredAttributes():
+        name = attr.GetName()
+        if (
+            name in mesh_attrs
+            or name in {"extent", "physics:approximation"}
+            or name.startswith("primvars:")
+        ):
+            prim.RemoveProperty(name)
+    prim.RemoveAPI(UsdPhysics.MeshCollisionAPI)
+    prim.SetTypeName("Cube" if box else "Sphere")
+    shape = UsdGeom.Cube(prim) if box else UsdGeom.Sphere(prim)
+    shape.AddTranslateOp(opSuffix="bounds").Set(Gf.Vec3d(*center))
+    if box:
+        shape.CreateSizeAttr(2)
+        shape.AddScaleOp(opSuffix="bounds").Set(Gf.Vec3f(*half))
+    else:
+        shape.CreateRadiusAttr(float(radius))
+        shape.CreateExtentAttr([Gf.Vec3f(-float(radius)), Gf.Vec3f(float(radius))])
+
+
 def write_geometry(asset, directory):
     layer = asset.GetRootLayer()
     visual = None
@@ -55,6 +92,9 @@ def write_geometry(asset, directory):
         )
         if collision:
             mode = UsdPhysics.MeshCollisionAPI(prim).GetApproximationAttr().Get()
+            if mode in ("boundingCube", "boundingSphere"):
+                inline_bound(prim, mode)
+                continue
             filename = (
                 f"hull_{index:03d}"
                 if mode == "convexHull"

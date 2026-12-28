@@ -61,7 +61,8 @@ folder for reuse. Paths are relative. Do not edit the generated packages as sour
 | Optional images | textures/ | textures/ |
 
 Number additional meshes when required by the backend. Each convex part is a
-separate file. Primitive colliders live in the entry. No collision source mesh,
+separate file. Primitive colliders live in the entry. Dedicated USD bounding boxes and spheres
+use Cube and Sphere. Create collision/ only for external mesh resources. No collision source mesh,
 decomposition cache, standalone manifest or old monolithic delivery is required.
 Review static results in review/report.json. See [collision policy](collision-proxies.md),
 [USD](usd-physics.md) and [MJCF](mjcf-physics.md).

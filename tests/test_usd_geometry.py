@@ -124,3 +124,28 @@ def test_passage_uses_convex_collision_hull_not_visual_cavity():
     check["representation"] = "collision"
     with pytest.raises(ValueError, match="Blocked passage"):
         validate_passages(stage, [check], mapping)
+
+
+@pytest.mark.parametrize("mode,kind", [("boundingCube", "Cube"), ("boundingSphere", "Sphere")])
+def test_guide_bounds_stay_inline(tmp_path, mode, kind):
+    from embodied_scene.usd.composition import write_geometry
+
+    box = trimesh.creation.box(extents=(1, 2, 3))
+    stage, mesh = mesh_stage((box.vertices + [1, 2, 3]).tolist(), box.faces)
+    mesh.AddRotateZOp().Set(35)
+    mesh.CreatePurposeAttr("guide")
+    prim = mesh.GetPrim()
+    UsdPhysics.CollisionAPI.Apply(prim)
+    UsdPhysics.MeshCollisionAPI.Apply(prim).CreateApproximationAttr(mode)
+    buffer = io.BytesIO()
+    np.savez(buffer, surface_plate=mesh_triangles(prim))
+    write_geometry(stage, tmp_path)
+    assert prim.GetTypeName() == kind and prim.HasAPI(UsdPhysics.CollisionAPI)
+    assert not prim.HasAPI(UsdPhysics.MeshCollisionAPI) and not prim.HasAttribute("points")
+    assert not (tmp_path / "collision").exists()
+    buffer.seek(0)
+    with np.load(buffer) as reference:
+        assert validate_surfaces(stage, reference)["primitive_bounds"] == 1
+        prim.GetAttribute("xformOp:translate:bounds").Set((4, 5, 6))
+        with pytest.raises(ValueError, match="bound differs"):
+            validate_surfaces(stage, reference)

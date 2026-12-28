@@ -80,7 +80,7 @@ def compare_triangles(expected, actual, tolerance=1e-5):
 
 
 def validate_surfaces(stage, archive, build=None):
-    checked = 0
+    checked = bounds = 0
     by_name = {}
     for prim in stage.Traverse():
         by_name.setdefault(prim.GetName(), []).append(prim)
@@ -102,6 +102,34 @@ def validate_surfaces(stage, archive, build=None):
             if root.IsA(UsdGeom.Mesh)
             else [p for p in root.GetChildren() if p.IsA(UsdGeom.Mesh)]
         )
+        if not meshes:
+            # Dedicated bounding proxies lose their triangles during packaging.
+            shapes = [
+                p
+                for p in (root, *root.GetChildren())
+                if (p.IsA(UsdGeom.Cube) or p.IsA(UsdGeom.Sphere))
+                and p.HasAPI(UsdPhysics.CollisionAPI)
+                and UsdGeom.Imageable(p).ComputePurpose() == "guide"
+            ]
+            if len(shapes) == 1:
+                shape = shapes[0]
+                inverse = np.asarray(
+                    UsdGeom.XformCache().GetLocalToWorldTransform(shape).GetInverse()
+                )
+                points = archive[key].reshape(-1, 3) @ inverse[:3, :3] + inverse[3, :3]
+                lo, hi = points.min(0), points.max(0)
+                if shape.IsA(UsdGeom.Cube):
+                    half = UsdGeom.Cube(shape).GetSizeAttr().Get() / 2
+                    valid = np.allclose(lo, -half, atol=1e-5) and np.allclose(hi, half, atol=1e-5)
+                else:
+                    radius = UsdGeom.Sphere(shape).GetRadiusAttr().Get()
+                    valid = np.allclose(lo, -hi, atol=1e-5) and np.isclose(
+                        np.linalg.norm(points, axis=1).max(), radius, atol=1e-5
+                    )
+                if not valid:
+                    raise ValueError(f"Collision bound differs from Blender: {name}")
+                bounds += 1
+                continue
         if len(meshes) != 1:
             raise ValueError(f"Expected one direct surface mesh: {name}")
         try:
@@ -112,6 +140,7 @@ def validate_surfaces(stage, archive, build=None):
     return {
         "status": "pass",
         "meshes": checked,
+        **({"primitive_bounds": bounds} if bounds else {}),
         "tolerance_m": 1e-5,
         "method": "one_to_one_world_triangles",
     }
