@@ -29,6 +29,37 @@ Evaluated Blender arrays, native geometry and worker exchange files are temporar
 CoACD results are shared in memory within one invocation. No cache or build/assets/
 is created. Debug interchange is opt-in under build/export_debug/.
 
+## Appearance
+
+In `scene.yaml`, `export.materials: {bake: auto, resolution: 1024}` is the default.
+Auto keeps constants and direct UV images. It bakes unsupported linked inputs of
+a Principled surface in a temporary Blender session, once per asset and channel.
+Use `off` to skip baking or `always` to bake all linked supported channels.
+Resolution applies only to new square maps. Use 512 for small props or 2048
+for inspected details. Keep reusable instances in local texture coordinates.
+
+USD uses base color (sRGB), roughness, metallic and tangent normals (raw data).
+MJCF uses color images and scalar roughness and metallic approximations.
+MJCF-only export skips data-map baking. Check `material_export` in the review
+report for baked channels and fallbacks. Complex surface mixes need review.
+
+In `lighting.yaml`, USD defaults to `mode: auto`. For tabletop scenes with
+rectangular lights and a plain world, it estimates light at the mean task
+position (origin if absent) and scales the group together. This approximation
+ignores occlusion. Other light rigs retain native levels unless overridden.
+Use `mode: native` to bypass adaptation or `mode: manual` for calibrated values.
+Explicit environment, group scale and named overrides take precedence in that
+order. Name overrides by exported Blender object. MJCF lighting is independent.
+
+```yaml
+usd:
+  mode: manual
+  environment: {intensity: 120, color: [1, 1, 1]}
+  local: {intensity_scale: 1}
+  lights:
+    Key: {intensity: 150, exposure: 0}
+```
+
 ## Identity and placement
 
 Use a registered top-level semantic root for each independent asset. Register

@@ -10,25 +10,12 @@ each renderer receives a deliberate configuration.
 
 ## Default environment
 
-Unless otherwise specified, use one untextured, neutral white DomeLight with
-intensity 1000, exposure 0 and color temperature disabled. A pure-color
-environment is expressed directly as light attributes, with no EXR/HDR image.
-
-The following illustrates the resolved USD intent in the workspace lighting
-specification. It is an authoring convention, not an automatically consumed
-runtime schema; source/export code must implement the recorded values.
-
-```yaml
-target_renderer: Isaac Sim
-usd:
-  environment:
-    type: DomeLight
-    color: [1, 1, 1]
-    intensity: 1000
-    exposure: 0
-    enable_color_temperature: false
-    texture: null
-```
+Use `usd: {mode: auto}` for tabletop softboxes. Author a plain Blender world
+and formal rectangular lights. The exporter balances their contribution near
+the task. Avoid a fixed dome intensity across scenes. Use explicit settings
+for mixed lights, rooms or calibrated scenes. See `docs/asset-delivery.md`.
+Use direct UV images or a Principled surface. Keep procedural textures local
+to reusable assets. Leave baking at 1024 unless visible detail warrants more.
 
 When the task calls for an HDRI, a particular environment color or different
 intensity, record that override explicitly. A textured environment includes its

@@ -48,6 +48,9 @@ explicit simulation triangles for surfaces, then validates the final USD offline
 The full `scripts/run_blender.py` pipeline already invokes this phase. Use --blend
 and --physics only for an existing prepared source. Do not write per-case exporters.
 
+Default to automatic baking at 1024. Check `material_export` for unsupported
+graphs and backend approximations. Use shared USD light settings for calibration.
+
 Reopen the final USD and compare bound shaders, texture channels/color spaces,
 and effective environment/local light attributes against the resolved specifications.
 For an untextured environment, verify the effective texture asset is unset/empty

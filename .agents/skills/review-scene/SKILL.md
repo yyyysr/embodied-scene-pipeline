@@ -30,6 +30,8 @@ description: Validate and visually review a generated embodied-AI Blender scene.
    tessellation differences. See `docs/usd-physics.md` for check limitations.
    Check dedicated proxy guide purpose and physics binding directly in USD, while
    shared visual/collision meshes retain their intended appearance.
+   Check baked UVs, normal relief and light balance on affected surfaces.
+   Record any visible material fallback.
 7. Propose changes to YAML or Blender Python, not opaque manual edits.
 8. Rebuild from source after repairs. Update one review/report.json; retain separate
    iterations only when a concrete comparison needs them.
