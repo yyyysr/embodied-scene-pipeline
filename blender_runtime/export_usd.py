@@ -188,6 +188,19 @@ def main():
                     [max(p[i] for p in points) for i in range(3)],
                 ]
             evaluated.to_mesh_clear()
+    world = scene.world
+    background = None
+    if world and world.node_tree:
+        out = world.node_tree.get_output_node("ALL")
+        if out and out.inputs["Surface"].is_linked:
+            node = out.inputs["Surface"].links[0].from_node
+            if node.type == "BACKGROUND" and not any(i.is_linked for i in node.inputs):
+                background = {
+                    "color": list(node.inputs["Color"].default_value[:3]),
+                    "strength": node.inputs["Strength"].default_value,
+                }
+    elif world:
+        background = {"color": list(world.color), "strength": 1}
     # Temporary exchange evidence, removed with the shared export directory.
     if not args.skip_usd:
         np.savez(output / "blender_surfaces.npz", **surfaces)
@@ -198,6 +211,7 @@ def main():
                 "blender_version": bpy.app.version_string,
                 "frame": 1,
                 "material_report": report,
+                "background": background,
                 "objects": records,
             },
             indent=2,

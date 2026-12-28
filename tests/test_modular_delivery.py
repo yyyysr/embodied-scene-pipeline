@@ -115,6 +115,7 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
             return image.convert("RGB").getpixel((0, 0))
 
     assert color(usd) == color(mjcf)
+    assert result["lighting"]["intensity_scale"] > 1
     assert result["material_export"]["baked"] == [
         {"asset": "cube", "channel": "Normal", "resolution": 1024}
     ]

@@ -213,7 +213,10 @@ def export_usd(
         configure_stage(stage)
     from embodied_scene.usd.lighting import configure_environment
 
-    configure_environment(stage, physics.with_name("lighting.yaml"))
+    background = json.loads((exchange / "blender_objects.json").read_text()).get("background")
+    lighting = configure_environment(
+        stage, physics.with_name("lighting.yaml"), build.scene, background
+    )
     validator = None
     if extension is not None:
         from embodied_scene.integrations.isaacsim.validation import validate_file
@@ -250,13 +253,15 @@ def export_usd(
             except (ValueError, RuntimeError) as error:
                 return {"status": "fail", "errors": [str(error)]}
 
-        return publish_stage(
+        result = publish_stage(
             stage,
             candidate / "usd",
             roots={mapping[k]: v for k, v in build.roots.items()},
             validate_extension=validator,
             validate_geometry=geometry_validator,
         )
+        result["lighting"] = lighting
+        return result
 
 
 def publish(candidate, outputs, results):
