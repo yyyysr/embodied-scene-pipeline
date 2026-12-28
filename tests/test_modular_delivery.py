@@ -44,6 +44,11 @@ mat.use_nodes=True
 tex=mat.node_tree.nodes.new("ShaderNodeTexImage")
 tex.image=image
 mat.node_tree.links.new(tex.outputs["Color"],mat.node_tree.nodes.get("Principled BSDF").inputs["Base Color"])
+bump=mat.node_tree.nodes.new("ShaderNodeBump")
+bump.inputs["Distance"].default_value=0.1
+noise=mat.node_tree.nodes.new("ShaderNodeTexNoise")
+mat.node_tree.links.new(noise.outputs["Fac"],bump.inputs["Height"])
+mat.node_tree.links.new(bump.outputs[0],mat.node_tree.nodes.get("Principled BSDF").inputs["Normal"])
 for i,name in enumerate(["left","right","floor"]):
     bpy.ops.mesh.primitive_cube_add(size=1,location=(2*i,0,1 if i<2 else 0))
     o=bpy.context.object
@@ -100,10 +105,23 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     assert not (usd / "assets/floor/collision").exists()
 
     def color(package):
-        with Image.open(next((package / "assets/cube/textures").glob("*.png"))) as image:
+        with Image.open(
+            next(
+                f
+                for f in (package / "assets/cube/textures").glob("*.png")
+                if "normal" not in f.name
+            )
+        ) as image:
             return image.convert("RGB").getpixel((0, 0))
 
     assert color(usd) == color(mjcf)
+    assert result["material_export"]["baked"] == [
+        {"asset": "cube", "channel": "Normal", "resolution": 1024}
+    ]
+    with Image.open(usd / "assets/cube/textures/cube_normal.png") as image:
+        assert image.size == (1024, 1024)
+        assert np.asarray(image)[:, :, 0].std() > 1
+    assert len(list((mjcf / "assets/cube/textures").iterdir())) == 1
     entry = usd / "scene.usda"
     timestamp = entry.stat().st_mtime_ns
     (specs / "lighting.yaml").write_text(
@@ -111,6 +129,7 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     )
     result = export_scene(blend, path, tmp_path, format="mjcf")
     assert result["status"] == "pass", result
+    assert not result["material_export"]["baked"]
     assert timestamp == entry.stat().st_mtime_ns
     mjcf.rename(tmp_path / "moved")
     model = mujoco.MjModel.from_xml_path(str(tmp_path / "moved/scene.xml"))
@@ -144,3 +163,60 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     usd.rename(tmp_path / "usd_only")
     stage = Usd.Stage.Open(str(tmp_path / "usd_only/scene.usda"))
     assert sum(p.GetName() == "hull_000" for p in stage.Traverse()) == 2
+
+
+def test_secondary_uv_and_procedural_channels(tmp_path):
+    """A degenerate source UV must not become the atlas reader."""
+    blender = shutil.which(os.getenv("BLENDER_BIN", "blender"))
+    if not blender:
+        pytest.skip("Requires Blender")
+    from pxr import UsdShade
+
+    source = tmp_path / "uv.py"
+    source.write_text("""import bpy
+o=bpy.data.objects["Cube"]
+o["semantic_id"]="cube"
+for v in o.data.uv_layers.active.data:
+    v.uv=(0,0)
+mat=bpy.data.materials.new("surface")
+mat.use_nodes=True
+o.data.materials.clear()
+o.data.materials.append(mat)
+tree=mat.node_tree
+noise=tree.nodes.new("ShaderNodeTexNoise")
+for channel in ("Base Color","Metallic","Roughness"):
+    tree.links.new(noise.outputs[0],tree.nodes.get("Principled BSDF").inputs[channel])
+""")
+    subprocess.run(
+        [
+            blender,
+            "-b",
+            "-noaudio",
+            "--factory-startup",
+            "--python-exit-code",
+            "1",
+            "-P",
+            str(source),
+            "-P",
+            str(Path("blender_runtime/export_usd.py").resolve()),
+            "--",
+            str(tmp_path),
+            "--materials",
+            '{"resolution":128}',
+        ],
+        check=True,
+        timeout=60,
+    )
+    stage = Usd.Stage.Open(str(tmp_path / "geometry.usdc"))
+    shaders = [UsdShade.Shader(p) for p in stage.Traverse() if p.IsA(UsdShade.Shader)]
+    bs = next(s for s in shaders if s.GetIdAttr().Get() == "UsdPreviewSurface")
+    for name in ("diffuseColor", "metallic", "roughness"):
+        texture = UsdShade.Shader(bs.GetInput(name).GetConnectedSource()[0].GetPrim())
+        assert texture.GetInput("sourceColorSpace").Get() == (
+            "sRGB" if name == "diffuseColor" else "raw"
+        )
+        reader = UsdShade.Shader(texture.GetInput("st").GetConnectedSource()[0].GetPrim())
+        assert reader.GetInput("varname").Get() == "bake_uv"
+        with Image.open(texture.GetInput("file").Get().resolvedPath) as image:
+            assert image.size == (128, 128)
+            assert np.asarray(image)[:, :, 0].std() > 1

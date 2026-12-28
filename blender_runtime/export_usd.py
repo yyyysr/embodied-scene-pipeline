@@ -16,6 +16,7 @@ import numpy as np
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
+    parser.add_argument("--materials", type=json.loads, default={})
     parser.add_argument("--skip-usd", action="store_true")
     parser.add_argument("--skip-mjcf", action="store_true")
     parser.add_argument("--exclude-cameras", action="store_true")
@@ -136,6 +137,13 @@ def main():
                 / (render.resolution_y * render.pixel_aspect_y),
             }
     bpy.context.view_layer.update()
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from material_export import extract, prepare
+
+    report = prepare(objects, args.materials, not args.skip_usd, not args.skip_mjcf)
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.update()
     # Export-only final modifier: Boolean/bevel/subdivision results must not be
     # tessellated independently by downstream USD consumers. Never save this file.
     for obj in objects:
@@ -171,39 +179,7 @@ def main():
                 normals = np.empty(len(mesh.loops) * 3, dtype=np.float32)
                 mesh.corner_normals.foreach_get("vector", normals)
                 arrays[key + "normals"] = normals.reshape(-1, 3, 3)
-            uv = mesh.uv_layers.active
-            if uv:
-                arrays[key + "uv"] = np.array([tuple(loop.uv) for loop in uv.data])
-            materials = []
-            for mat in mesh.materials:
-                item = {"rgba": list(mat.diffuse_color) if mat else [0.8, 0.8, 0.8, 1]}
-                if mat and mat.node_tree:
-                    for node in mat.node_tree.nodes:
-                        if node.type == "BSDF_PRINCIPLED":
-                            item["rgba"] = list(node.inputs["Base Color"].default_value)
-                            item["roughness"] = node.inputs["Roughness"].default_value
-                            item["metallic"] = node.inputs["Metallic"].default_value
-                            for link in node.inputs["Base Color"].links:
-                                image = getattr(link.from_node, "image", None)
-                                if image:
-                                    target = output / (
-                                        "image_" + str(bpy.data.images.find(image.name)) + ".png"
-                                    )
-                                    if not args.skip_mjcf and not target.exists():
-                                        # A render transform would bake display contrast into albedo.
-                                        if image.packed_file and image.packed_file.data.startswith(
-                                            b"\x89PNG"
-                                        ):
-                                            target.write_bytes(image.packed_file.data)
-                                        else:
-                                            copy = image.copy()
-                                            copy.file_format = "PNG"
-                                            copy.filepath_raw = str(target)
-                                            copy.save()
-                                            bpy.data.images.remove(copy)
-                                    item["image"] = target.name
-                materials.append(item)
-            record["materials"] = materials
+            record["materials"] = extract(mesh, output, not args.skip_mjcf, arrays, key)
             if not args.skip_usd:
                 surfaces["surface_" + obj.name] = vertices[indices.reshape(-1, 3)]
             if points:
@@ -221,6 +197,7 @@ def main():
             {
                 "blender_version": bpy.app.version_string,
                 "frame": 1,
+                "material_report": report,
                 "objects": records,
             },
             indent=2,

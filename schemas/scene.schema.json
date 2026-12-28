@@ -6,7 +6,11 @@
   "required": ["id", "environment", "objects"],
   "properties": {
     "inputs": {"type":"object", "additionalProperties":{"type":"string", "minLength":1}},
-    "export": {"type":"object", "properties":{"format":{"enum":["usd","mjcf","all"]}}, "additionalProperties":false},
+    "export": {"type":"object", "properties":{"format":{"enum":["usd","mjcf","all"]},
+      "materials": {"type":"object","additionalProperties":false,"properties":{
+        "bake":{"enum":["auto","off","always"],"default":"auto"},
+        "resolution":{"type":"integer","minimum":64,"maximum":8192,"default":1024}
+      }}}, "additionalProperties":false},
     "passages": {"$ref":"task.schema.json#/properties/passages"},
     "assembly": {"$ref": "assembly.schema.json"},
     "id": {"type": "string", "pattern": "^[a-z0-9_]+$"},

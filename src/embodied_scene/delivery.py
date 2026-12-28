@@ -102,6 +102,16 @@ def export_scene(
                     str(repository_root() / "blender_runtime/export_usd.py"),
                     "--",
                     str(exchange),
+                    "--materials",
+                    json.dumps(
+                        {
+                            **scene.get("export", {}).get("materials", {}),
+                            "assets": {
+                                o["id"]: o.get("asset_id", o["id"])
+                                for o in scene.get("objects", [])
+                            },
+                        }
+                    ),
                 ]
                 + ([] if export_cameras else ["--exclude-cameras"])
                 + (["--skip-usd"] if format == "mjcf" else [])
@@ -140,6 +150,22 @@ def export_scene(
                     if results["usd"]["status"] != "pass":
                         update_report(workspace, results["usd"])
                         return results["usd"]
+                materials = json.loads((exchange / "blender_objects.json").read_text()).get(
+                    "material_report", {}
+                )
+                for kind, report in results.items():
+                    report["material_export"] = {
+                        "baked": [
+                            b
+                            for b in materials.get("baked", [])
+                            if kind == "usd" or b["channel"] == "Base Color"
+                        ],
+                        "warnings": [
+                            w
+                            for w in materials.get("warnings", [])
+                            if kind == "mjcf" or ": MJCF " not in w
+                        ],
+                    }
                 publish(candidate, outputs, results)
                 for kind, report in results.items():
                     update_report(workspace, report, kind)

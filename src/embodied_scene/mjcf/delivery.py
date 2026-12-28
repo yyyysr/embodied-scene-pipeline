@@ -42,20 +42,20 @@ def visuals(build, assets, links, folder, root, hidden):
         owner = next((k for k in build.chain(name) if k in links), root)
         v, f = build.local(name, owner)
         slots = build.arrays[name + "/slots"]
-        uv = build.arrays.get(name + "/uv")
         # Inverse transpose for normals (row vectors), including nonuniform scale.
         transform = np.linalg.inv(frame(build.nodes[owner]["world"])) @ build.nodes[name]["world"]
         normals = build.arrays[name + "/normals"] @ np.linalg.inv(transform[:3, :3])
         normals /= np.maximum(np.linalg.norm(normals, axis=-1, keepdims=True), 1e-12)
         if np.linalg.det(transform[:3, :3]) < 0:
             normals = normals[:, ::-1]
-            if uv is not None:
-                uv = uv.reshape(-1, 3, 2)[:, ::-1]
         mats = build.nodes[name]["materials"]
         for slot in np.unique(slots):
             material = mats[slot] if slot < len(mats) else {}
             mask = slots == slot
             points, indices = np.unique(f[mask].ravel(), return_inverse=True)
+            uv = build.arrays.get(f"{name}/uv_{slot}", build.arrays.get(name + "/uv"))
+            if uv is not None and np.linalg.det(transform[:3, :3]) < 0:
+                uv = uv.reshape(-1, 3, 2)[:, ::-1]
             coords = None if uv is None else uv.reshape(-1, 3, 2)[mask]
             groups.setdefault(
                 (owner, json.dumps(material, sort_keys=True), uv is not None), []
