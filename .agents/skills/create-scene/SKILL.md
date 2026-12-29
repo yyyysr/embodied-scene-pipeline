@@ -5,6 +5,11 @@ description: Create or rebuild an embodied-AI Blender scene from a task descript
 
 # Create scene
 
+Apply user restrictions before choosing tools, including fallbacks. For Blender
+and built-in pipeline tools only, skip local and hosted image, 3D and 3DGS
+generators, their setup and credential checks. Model with Blender Python and
+keep the requested measurement, review and export steps.
+
 1. Read the root `AGENTS.md`, `docs/project-context.md`, and `docs/scene-specification.md`.
 2. Start with user-specified paths. If only a workspace is given, inspect loose
    files and nested folders. Treat specs/ and source/ as configuration and code.

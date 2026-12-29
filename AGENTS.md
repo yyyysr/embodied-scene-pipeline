@@ -55,7 +55,7 @@ Build reproducible Blender scenes for embodied-AI tasks from text and optional r
 - Use the declared workspace Blender entry point for complex scenes. YAML is a
   semantic contract, not a replacement geometry language; the runtime may not
   restrict authored geometry to its primitive convenience builder.
-- Use a 3D-generation provider for assets whose curved or organic geometry would otherwise be low quality.
+- When permitted by the user, use a 3D-generation provider for assets whose curved or organic geometry would otherwise be low quality.
 - Use 3DGS only for non-interactive visual context. Never represent collision-critical or manipulable geometry solely as 3DGS.
 - Store dimensions in meters and use Z-up coordinates.
 - Apply [collision policy](docs/collision-proxies.md) per rigid body. Auto-fit one
