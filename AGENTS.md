@@ -19,6 +19,9 @@ Build reproducible Blender scenes for embodied-AI tasks from text and optional r
 2. Treat existing inputs as read-only. Reference them in place regardless of
    names or layout. Before modeling, save the original chat request verbatim
    to `input/prompt.md` in new and existing workspaces. Never overwrite it.
+   For scene or measurement inputs containing a calibration board, use
+   [measure-scene](.agents/skills/measure-scene/SKILL.md) first. If board specs
+   or scale are unclear, ask the user and wait before measuring or modeling.
 3. For tabletop references, apply `docs/background-generation.md` before any
    image-editing or 3DGS provider call; skip optional generation when static
    visual context is absent or unnecessary.

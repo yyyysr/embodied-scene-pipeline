@@ -11,6 +11,9 @@ description: Create or rebuild an embodied-AI Blender scene from a task descript
    Skip build/, review/, exports/ and generated_assets/ unless explicitly referenced.
    Ask only when intent remains unclear. Save the chat prompt per AGENTS.md,
    register it as `inputs.prompt` in scene.yaml, and verify all input paths.
+   If the user supplies a calibration board in text, photos or video, invoke
+   [measure-scene](../measure-scene/SKILL.md) before proceeding. Ask for any
+   missing board specification or physical scale and wait for confirmation.
 3. Create and validate `specs/scene.yaml` before generating geometry.
    Establish material intent per asset/part and the target renderer's formal
    lighting configuration. Use [references/lighting.md](references/lighting.md)

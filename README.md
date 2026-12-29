@@ -9,6 +9,8 @@ Agent-native pipeline for building embodied-AI scenes with Blender. The first mi
 ## Current scope
 
 - Native Codex/agent entry point; no public agent CLI or API yet.
+- For measurements from photographs, use [measure-scene](.agents/skills/measure-scene/SKILL.md)
+  and the [measurement guide](docs/measurement.md) for Python examples.
 - Blender Python is the source-controlled modeling path.
 - Complex scenes may declare an agent-authored `source/build_scene.py` entry point;
   the primitive builder remains a backward-compatible convenience path.
