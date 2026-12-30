@@ -1,6 +1,6 @@
 ---
 name: export-scene
-description: Export a modeled Blender scene as independent USD and MJCF packages with static validation. Use after modeling or when rebuilding an existing scene's USD output.
+description: Assemble and export a modeled Blender scene as independent USD and MJCF packages with static validation. Use after modeling or when exporting a saved Scene Editor assembly.
 ---
 
 # Export scene
@@ -27,7 +27,16 @@ preview light power and file-format material fallbacks do not define delivery in
 Use the representation hierarchy and explicit collider visibility defined in
 `docs/usd-physics.md` when preparing source geometry and physics configuration.
 
-Use the shared entry point:
+For a saved Scene Editor assembly, reread `specs/scene.yaml` from disk. Preserve
+both transforms and foreground physics, including the floor. Use
+`world.background_asset` for USD only. Keep MJCF foreground-only. Never use a
+preview variant for delivery or generate background colliders.
+
+Inspect workspace source for existing collision preparation and USD stage
+callbacks before choosing the export command. Reuse them through the shared
+pipeline when required, preserving the requested formats and saved placement.
+Verify the final USD contains one visual Gaussian field with the saved transforms
+and check that MJCF retains the foreground bodies and contacts.
 
 For `coacd`, follow `docs/collision-proxies.md`. The shared exporter creates explicit
 convex parts; inspect actual parts for task-critical support and openings.
@@ -40,6 +49,8 @@ When physics.yaml declares extensions.isaacsim, read
 `docs/isaacsim-deformables/README.md` and the matching compatibility guidance.
 The shared entry point authors source-mesh generation recipes for volumes and
 explicit simulation triangles for surfaces, then validates the final USD offline.
+
+Standard workspace export
 
 ```bash
 .venv/bin/python scripts/export_scene.py workspaces/<id>

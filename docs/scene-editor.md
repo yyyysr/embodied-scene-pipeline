@@ -20,6 +20,19 @@ For frontend development, run `npm --prefix apps/scene-editor run dev` alongside
 the Python server. Vite proxies `/api` to port 8765. Production needs only Python
 and the already-built frontend.
 
+## Save and export
+
+Click **保存** to write the assembly to `specs/scene.yaml`. Click **复制导出提示词**,
+then paste and send the prompt in Codex from the repository root.
+
+```text
+$export-scene 组装并导出 workspaces/office3
+```
+
+The editor inserts the actual workspace path. If clipboard access is blocked,
+copy the displayed text manually. Copying does not start a job. Codex reads
+the saved configuration and follows [asset delivery](asset-delivery.md).
+
 ## Placement
 
 The worktop stays fixed. Move/rotate the background with the gizmo or numeric
@@ -78,7 +91,7 @@ The agent should:
 7. Save once the source frame, relative scale, support placement and task-facing
    views are coherent. Saving writes the two transforms into `specs/scene.yaml`.
    Reopen the editor and verify that the same composition is reconstructed.
-8. Export and inspect the actual `exports/usd/scene.usda`. Confirm one Gaussian field,
+8. For USD delivery, inspect the final `exports/usd/scene.usda`. Confirm one Gaussian field,
    unchanged task-body/collider counts, meter/Z-up stage metadata, resolved assets,
    and the expected nested background transforms. Isaac Sim dynamics remain a user
    validation step.
@@ -93,11 +106,6 @@ fixed. The agent places the static kitchen around that foreground island. Becaus
 the background reference excludes the island and uses a different composition from
 the task reference, the result is semantic/visual alignment rather than recovered
 camera registration.
-
-Save before exporting. The editor calls the shared Blender/USD/pxr delivery and
-preserves an existing `source/usd_settings.py:configure_stage` callback. A normal
-workspace rebuild also composes the background when `assembly` is present.
-Without `assembly`, existing export behavior is unchanged.
 
 ## Coordinate contract
 
@@ -125,7 +133,7 @@ default 180° X rotation without verifying the source.
 
 ## Delivery and checks
 
-The editor exports USD explicitly. The composed stage includes the Gaussian field and asset references.
+USD includes the visual Gaussian field and asset references. MJCF retains the foreground only.
 
 ```text
 /World                                      (default prim, meter, Z-up)

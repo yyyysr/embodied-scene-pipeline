@@ -59,6 +59,8 @@ def test_preview_uses_explicit_collider_visibility(tmp_path, monkeypatch):
 def test_save_roundtrip_conflict_and_no_sidecars(workspace):
     with TestClient(create_app(workspace, "blender")) as client:
         original = client.get("/api/scene").json()
+        assert original["workspace"] == workspace.resolve().as_posix()
+        assert client.post("/api/export").status_code in (404, 405)
         assembly = default_assembly()
         assembly["background"]["placement"]["position_m"] = [1, 2, 3]
         result = client.put(

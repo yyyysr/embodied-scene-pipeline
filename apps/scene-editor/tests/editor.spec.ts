@@ -28,8 +28,9 @@ test('Spark source coordinates, Z-up transform and save/reload contract', async 
     }
     if (path === '/api/assets/reference') return route.fulfill({ status: 204 })
     if (path === '/api/assembly') assembly = route.request().postDataJSON().assembly
-    return route.fulfill({ json: { name: 'coordinate_fixture', assembly, revision: 1, configured: true, preview_ready: true } })
+    return route.fulfill({ json: { name: 'coordinate_fixture', workspace: 'workspaces/MyScene', assembly, revision: 1, configured: true, preview_ready: true } })
   })
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/')
   await expect(page.locator('canvas')).toBeVisible()
   const result = await page.evaluate(async () => {
@@ -58,9 +59,15 @@ test('Spark source coordinates, Z-up transform and save/reload contract', async 
   result.scales.forEach((v: number, i: number) => expect(v).toBeCloseTo(Math.exp([-1, -0.5, 0][i]), 1))
   const x = page.locator('input[type=number]').first()
   await x.fill('1.25'); await x.press('Enter')
+  const copy = page.getByRole('button', { name: '复制导出提示词' })
+  await copy.click()
+  await expect(page.getByRole('status')).toContainText('请先保存')
   await page.getByRole('button', { name: '保存' }).click()
   await expect(page.getByRole('status')).toContainText('已保存')
   expect(assembly.background.placement.position_m[0]).toBe(1.25)
+  await copy.click()
+  await expect(page.getByRole('status')).toContainText('已复制')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('$export-scene 组装并导出 workspaces/MyScene')
   await page.reload()
   await expect(page.locator('input[type=number]').first()).toHaveValue('1.25')
   expect(errors).toEqual([])

@@ -8,7 +8,7 @@ rewards, resets, curricula and randomization belong to downstream applications.
 Use `scripts/run_blender.py <workspace>/specs/scene.yaml` to build and review or
 `scripts/export_scene.py <workspace>` to export an existing build/scene.blend.
 Both support `--format all|usd|mjcf`. The command line overrides scene.yaml
-`export.format`, which defaults to `all`. The USD scene editor requests USD explicitly.
+`export.format`, which defaults to `all`.
 Use `--geometry-only` on run_blender to stop after Blender review.
 
 Use `input/` only for the original chat prompt and transient attachments.
@@ -28,6 +28,11 @@ Keep scene.blend and necessary products such as structure_contract.json in build
 Evaluated Blender arrays, native geometry and worker exchange files are temporary.
 CoACD results are shared in memory within one invocation. No cache or build/assets/
 is created. Debug interchange is opt-in under build/export_debug/.
+
+For [Scene Editor](scene-editor.md) assemblies, save and send the copied prompt
+to Codex. Preserve workspace collision preparation, USD stage callbacks and
+foreground physics. Apply the saved transforms to the full `world.background_asset`
+in USD. Keep 3DGS visual only and omit it from MJCF.
 
 ## Appearance
 

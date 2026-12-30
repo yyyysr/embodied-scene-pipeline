@@ -4,7 +4,7 @@ import { degrees, quaternion, withSourceUpAxis, type Assembly, type Vec3 } from 
 import { Viewport } from './viewport'
 import './style.css'
 
-type Snapshot = { name: string; assembly: Assembly; revision: number; configured: boolean; preview_ready: boolean; preview_choices?: string[] }
+type Snapshot = { name: string; workspace: string; assembly: Assembly; revision: number; configured: boolean; preview_ready: boolean; preview_choices?: string[] }
 type Job = { status: string; kind: string; error?: string }
 
 async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
@@ -48,7 +48,7 @@ function App() {
         setSaved(snapshot); setAssembly(snapshot.assembly); current.current = snapshot.assembly
         setMessage(snapshot.configured ? '米制 · Z-up · 仅调整背景' : '尚未保存组装。请先检查源坐标方向。')
         if (snapshot.preview_ready) view.loadInteractive().catch(e => setMessage(String(e)))
-        else runJob('preview')
+        else refreshPreview()
       }).catch(e => setMessage(String(e)))
     } catch (e) { setMessage(String(e)) }
     return () => { alive = false; viewport.current?.dispose() }
@@ -101,19 +101,33 @@ function App() {
     } catch (e) { setMessage(String(e)) }
   }
 
-  async function runJob(kind: string) {
-    setBusy(true)
-    setMessage(kind === 'preview' ? '正在生成预览…' : '正在导出组合 USD…')
+  async function copyExportPrompt() {
+    if (!saved?.configured || dirty) {
+      setMessage('请先保存组装设置，再复制导出提示词。')
+      return
+    }
+    const prompt = `$export-scene 组装并导出 ${saved.workspace}`
     try {
-      await api<Job>(kind, 'POST')
+      await navigator.clipboard.writeText(prompt)
+      setMessage('已复制导出提示词，请粘贴到 Codex 并发送。')
+    } catch {
+      setMessage(`无法访问剪贴板，请手动复制到 Codex：${prompt}`)
+    }
+  }
+
+  async function refreshPreview() {
+    setBusy(true)
+    setMessage('正在生成预览…')
+    try {
+      await api<Job>('preview', 'POST')
       let job: Job
       do {
         await new Promise(resolve => setTimeout(resolve, 700))
         job = await api<Job>('job')
       } while (job.status === 'running')
       if (job.status === 'error') throw new Error(job.error)
-      if (kind === 'preview') await viewport.current?.loadInteractive()
-      setMessage(kind === 'preview' ? '预览已就绪' : '已导出 exports/usd/scene.usda；动态验证待完成')
+      await viewport.current?.loadInteractive()
+      setMessage('预览已就绪')
     } catch (e) { setMessage(String(e)) }
     finally { setBusy(false) }
   }
@@ -165,8 +179,8 @@ function App() {
         setHistory(history.slice(0, -1)); current.current = previous; setAssembly(previous)
       }}>撤销</button><button disabled={busy} onClick={reload}>恢复文件</button>
         <button disabled={busy || !assembly} onClick={save}>保存{dirty ? ' *' : ''}</button></div>
-      <div className="row"><button disabled={busy} onClick={() => runJob('preview')}>更新预览</button>
-        <button disabled={busy || !!dirty || !saved?.configured} onClick={() => runJob('export')}>导出 USD</button></div>
+      <div className="row"><button disabled={busy} onClick={() => refreshPreview()}>更新预览</button>
+        <button disabled={busy || !saved} onClick={copyExportPrompt}>复制导出提示词</button></div>
       <p role="status">{message}</p>
       <details><summary>背景参考图</summary><img src="/api/assets/reference" alt="背景参考" /></details>
       <small>预览灯光仅用于摆放；正式灯光和物理属性由导出管线保留。</small>

@@ -1,9 +1,8 @@
-"""Single-workspace local editor. No persistent state beyond scene.yaml/report.json."""
+"""Single-workspace local editor. Only saves assembly settings to scene.yaml."""
 
 import io
 import json
 import os
-import runpy
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -19,7 +18,6 @@ from ruamel.yaml import YAML
 
 from embodied_scene.assembly import default_assembly, validate_assembly, workspace_asset
 from embodied_scene.config import load_yaml, repository_root
-from embodied_scene.delivery import export_scene
 from embodied_scene.specs.validation import validate_specification
 
 
@@ -66,6 +64,8 @@ def prepare_preview(workspace, temporary, blender):
 
 def create_app(workspace: Path, blender: str):
     workspace = workspace.resolve()
+    repo = repository_root()
+    workspace_path = workspace.relative_to(repo) if workspace.is_relative_to(repo) else workspace
     scene_path = workspace / "specs/scene.yaml"
     validate_specification(scene_path, "scene.schema.json")
     lock = RLock()
@@ -125,6 +125,7 @@ def create_app(workspace: Path, blender: str):
         validate_assembly(assembly)
         return {
             "name": spec["id"],
+            "workspace": workspace_path.as_posix(),
             "assembly": assembly,
             "revision": state["revision"],
             "configured": "assembly" in spec,
@@ -259,31 +260,6 @@ def create_app(workspace: Path, blender: str):
             return estimate_floor(read_spz(str(path)), assembly)
         except Exception as error:
             raise HTTPException(422, str(error)) from error
-
-    @app.post("/api/export")
-    def export():
-        with lock:
-            if "assembly" not in load_yaml(scene_path):
-                raise HTTPException(422, "Save assembly before exporting")
-
-        def operation():
-            # Preserve the existing workspace's explicit USD lighting/display policy.
-            settings = workspace / "source/usd_settings.py"
-            configure = (
-                runpy.run_path(str(settings)).get("configure_stage") if settings.exists() else None
-            )
-            result = export_scene(
-                workspace / "build/scene.blend",
-                workspace / "specs/physics.yaml",
-                workspace,
-                blender=blender,
-                configure_stage=configure,
-                format="usd",
-            )
-            if result["status"] != "pass":
-                raise ValueError("; ".join(result["errors"]))
-
-        return start_job("export", operation)
 
     @app.get("/api/job")
     def job():
