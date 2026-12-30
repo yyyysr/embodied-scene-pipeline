@@ -100,8 +100,8 @@ world:
   background_mode: 3dgs
   background_decision: use_clean_plate
   background_input: generated_assets/backgrounds/iteration_001/clean_plate.png
-  background_asset: generated_assets/backgrounds/iteration_001/world_full_res.spz
-  environment_image: generated_assets/backgrounds/iteration_001/world_pano.png
+  background_asset: generated_assets/backgrounds/office.spz
+  environment_image: generated_assets/backgrounds/environment.png
 ```
 
 See `docs/background-generation.md` for the decision and preprocessing gates.
@@ -115,7 +115,7 @@ frame, while the latter places that corrected asset around the fixed task scene.
 assembly:
   version: 1
   background:
-    preview_asset: generated_assets/backgrounds/iteration_001/world_100k.spz
+    preview_asset: generated_assets/backgrounds/office_preview.spz
     source_to_world:
       orientation_xyzw: [0, 0, 0, 1]
       meters_per_source_unit: 1

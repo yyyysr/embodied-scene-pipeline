@@ -76,12 +76,12 @@ def test_selected_background_files_are_checked(tmp_path: Path) -> None:
     background = tmp_path / "generated_assets" / "backgrounds" / "iteration_001"
     background.mkdir(parents=True)
     (background / "clean_plate.png").write_bytes(b"image")
-    (background / "world_full_res.spz").write_bytes(b"splat")
+    (background / "office.spz").write_bytes(b"splat")
     spec = {
         "world": {
             "background_mode": "3dgs",
             "background_input": ("generated_assets/backgrounds/iteration_001/clean_plate.png"),
-            "background_asset": ("generated_assets/backgrounds/iteration_001/world_full_res.spz"),
+            "background_asset": ("generated_assets/backgrounds/iteration_001/office.spz"),
         }
     }
     checks, findings = validate_background(spec, tmp_path)
@@ -94,7 +94,7 @@ def test_missing_optional_background_is_major_not_blocking(tmp_path: Path) -> No
         "world": {
             "background_mode": "3dgs",
             "background_input": "input/references/source.png",
-            "background_asset": ("generated_assets/backgrounds/iteration_001/world_full_res.spz"),
+            "background_asset": ("generated_assets/backgrounds/iteration_001/office.spz"),
         }
     }
     checks, findings = validate_background(spec, tmp_path)
@@ -104,9 +104,9 @@ def test_missing_optional_background_is_major_not_blocking(tmp_path: Path) -> No
 
 def test_env_file_does_not_override_existing_values(tmp_path: Path, monkeypatch) -> None:
     env_file = tmp_path / ".env"
-    env_file.write_text("FAL_KEY=file-value\nWORLD_LABS_API_KEY='world-value'\n", encoding="utf-8")
+    env_file.write_text("FAL_KEY=file-value\nEXAMPLE_SETTING='quoted value'\n", encoding="utf-8")
     monkeypatch.setenv("FAL_KEY", "process-value")
-    monkeypatch.delenv("WORLD_LABS_API_KEY", raising=False)
+    monkeypatch.delenv("EXAMPLE_SETTING", raising=False)
     load_env_file(env_file)
     assert os.environ["FAL_KEY"] == "process-value"
-    assert os.environ["WORLD_LABS_API_KEY"] == "world-value"
+    assert os.environ["EXAMPLE_SETTING"] == "quoted value"

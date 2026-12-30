@@ -27,9 +27,9 @@ keep the requested measurement, review and export steps.
 4. For a tabletop reference, read `docs/background-generation.md` and resolve
    the background decision before calling any paid provider. Skip 3DGS when the
    background is blank, task-only, unspecified, or cheaply built in Blender.
-   When useful static context is contaminated, use the image-generation skill
-   or configured FAL editor to create `clean_plate.png`, visually accept it, and
-   only then call the World Labs helper. Never overwrite the original reference.
+   When cleanup is needed and permitted, visually check the clean plate and
+   preserve the original. For 3DGS, select a local SPZ and its reference image.
+   Request a missing SPZ if required. Use the Scene Editor to align it.
 5. Assign stable semantic identifiers to rooms, surfaces, objects, and task entities.
    For soft-body or cloth interaction, use `isaacsim-deformables` before modeling;
    resolve its asset/state contract and optional Isaac Sim specification first.

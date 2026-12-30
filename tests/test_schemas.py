@@ -4,8 +4,8 @@ import pytest
 import yaml
 from jsonschema import ValidationError
 
-from embodied_scene.specs import validate_specification
 from embodied_scene.assembly import default_assembly
+from embodied_scene.specs import validate_specification
 
 
 def test_assembly_reference_does_not_change_scene_fragment_scope(tmp_path):
@@ -91,7 +91,7 @@ def test_3dgs_scene_records_only_accepted_local_result_paths(tmp_path: Path) -> 
             "background_mode": "3dgs",
             "background_decision": "use_clean_plate",
             "background_input": ("generated_assets/backgrounds/iteration_001/clean_plate.png"),
-            "background_asset": ("generated_assets/backgrounds/iteration_001/world_full_res.spz"),
+            "background_asset": "generated_assets/backgrounds/office.spz",
         },
         "objects": [],
     }

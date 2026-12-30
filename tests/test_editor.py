@@ -34,6 +34,7 @@ def workspace(tmp_path):
 def test_preview_uses_explicit_collider_visibility(tmp_path, monkeypatch):
     import json
     from types import SimpleNamespace
+
     from embodied_scene import editor
 
     (tmp_path / "specs").mkdir()
@@ -92,6 +93,24 @@ def test_save_roundtrip_conflict_and_no_sidecars(workspace):
             ).status_code
             == 409
         )
+
+
+def test_only_explicit_preview_overrides_delivery_spz(workspace):
+    source = "generated_assets/backgrounds/world.spz"
+    preview = "generated_assets/backgrounds/light.spz"
+    (workspace / source).write_bytes(b"full")
+    (workspace / preview).write_bytes(b"preview")
+    (workspace / source).with_name("world_100k.spz").write_bytes(b"unselected")
+    with TestClient(create_app(workspace, "blender")) as client:
+        initial = client.get("/api/scene").json()
+        assert initial["preview_choices"] == [source]
+        assert "preview_asset" not in initial["assembly"]["background"]
+        assert client.get("/api/assets/background").content == b"full"
+        initial["assembly"]["background"]["preview_asset"] = preview
+        saved = client.put("/api/assembly", json=initial)
+        assert saved.json()["preview_choices"] == [preview, source]
+        assert client.get("/api/assets/background").content == b"preview"
+        assert client.get("/api/assets/background", params={"source": source}).content == b"full"
 
 
 def test_invalid_save_preserves_file(workspace):

@@ -43,10 +43,9 @@ edit causes a save conflict instead of being overwritten.
 
 The source-axis panel is separate from placement. An identity default means
 **uncalibrated**, not verified orientation. Correct the source axes first, then
-adjust background scale, floor height and placement. The smallest available
-100k/150k/500k variant is the initial preview choice; the dropdown changes preview
-quality without changing delivery quality. The final source remains
-`world.background_asset`; resolutions must share the same source coordinate frame.
+adjust background scale, floor height and placement. The editor loads
+`assembly.background.preview_asset` when specified, otherwise `world.background_asset`.
+Both files must share a coordinate frame. Delivery always uses the latter.
 
 The expanded source-axis panel provides explicit -Y-up, +Y-up and +Z-up presets.
 Each replaces the source rotation (it does not accumulate rotations), leaving
@@ -69,7 +68,7 @@ The agent should:
 
 1. Build `build/scene.blend`, validate its scale and clearances, then start the
    editor. The server creates only a temporary GLB preview.
-2. Load the lowest available SPZ resolution and show only the background. Determine
+2. Load the configured SPZ and show only the background. Determine
    its vertical direction and handedness from floors, cabinet edges, walls and
    gravity cues. Set `source_to_world` once. Begin with 90-degree rotations when
    the source axis convention is unknown. Do not use scene placement to conceal an

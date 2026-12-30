@@ -8,8 +8,6 @@ from embodied_scene.integrations import (
     FalImageGenerator,
     Hunyuan3DProvider,
     ImageGenerationRequest,
-    StaticBackgroundRequest,
-    WorldLabsProvider,
 )
 
 
@@ -119,39 +117,6 @@ def test_fal_generates_reference_image_without_source(tmp_path: Path) -> None:
     assert url.endswith("/fal-ai/nano-banana-2")
     assert payload["prompt"] == "One ceramic mug"
     assert "image_urls" not in payload
-
-
-def test_world_labs_downloads_local_assets_and_removes_state(tmp_path: Path) -> None:
-    source = tmp_path / "clean_plate.png"
-    source.write_bytes(b"source")
-    response = {
-        "assets": {
-            "splats": {
-                "spz_urls": {
-                    "full_res": "https://cdn.example/full.spz",
-                    "500k": "https://cdn.example/500k.spz",
-                }
-            },
-            "mesh": {"collider_mesh_url": "https://cdn.example/collider.glb"},
-            "imagery": {"pano_url": "https://cdn.example/pano.png"},
-            "thumbnail_url": "https://cdn.example/thumb.webp",
-        }
-    }
-    transport = FakeTransport(
-        [
-            {"operation_id": "op-1", "done": False},
-            {"operation_id": "op-1", "done": True, "response": response},
-        ]
-    )
-    output = tmp_path / "iteration_001"
-    result = WorldLabsProvider(
-        api_key="secret", transport=transport, sleep=lambda _: None
-    ).generate(StaticBackgroundRequest("demo", "Empty laboratory", source, output))
-    assert result.full_resolution_splat == output / "world_full_res.spz"
-    assert (output / "world_500k.spz").is_file()
-    assert (output / "world_collider.glb").is_file()
-    assert (output / "world_pano.png").is_file()
-    assert not (output / ".world.request.json").exists()
 
 
 def test_hunyuan_generates_fixed_candidate_glb(tmp_path: Path) -> None:
@@ -310,49 +275,3 @@ def test_hunyuan_rejects_invalid_face_count_before_submit(tmp_path: Path) -> Non
         raise AssertionError("Expected invalid Hunyuan face count to fail")
     assert transport.requests == []
     assert not (tmp_path / "out" / ".asset.request.json").exists()
-
-
-def test_world_labs_requires_full_resolution_splat(tmp_path: Path) -> None:
-    source = tmp_path / "source.png"
-    source.write_bytes(b"source")
-    transport = FakeTransport(
-        [
-            {
-                "operation_id": "op-1",
-                "done": True,
-                "response": {"assets": {"splats": {"spz_urls": {"500k": "https://x/500.spz"}}}},
-            }
-        ]
-    )
-    provider = WorldLabsProvider(api_key="secret", transport=transport)
-    try:
-        provider.generate(StaticBackgroundRequest("demo", "Empty room", source, tmp_path / "out"))
-    except RuntimeError as error:
-        assert "full_res" in str(error)
-    else:
-        raise AssertionError("Expected missing full_res SPZ to fail")
-
-
-def test_world_labs_resumes_partial_download_even_when_full_res_exists(tmp_path: Path) -> None:
-    source = tmp_path / "source.png"
-    source.write_bytes(b"source")
-    output = tmp_path / "iteration_001"
-    output.mkdir()
-    (output / "world_full_res.spz").write_bytes(b"partial-generation-result")
-    (output / ".world.request.json").write_text(
-        json.dumps({"provider": "world_labs", "request_id": "resume-op", "status": "running"}),
-        encoding="utf-8",
-    )
-    response = {
-        "assets": {
-            "splats": {"spz_urls": {"full_res": "https://cdn.example/full.spz"}},
-            "imagery": {"pano_url": "https://cdn.example/pano.png"},
-        }
-    }
-    transport = FakeTransport([{"operation_id": "resume-op", "done": True, "response": response}])
-    result = WorldLabsProvider(api_key="secret", transport=transport).generate(
-        StaticBackgroundRequest("demo", "Empty room", source, output)
-    )
-    assert result.panorama == output / "world_pano.png"
-    assert all(method == "GET" for method, *_ in transport.requests)
-    assert not (output / ".world.request.json").exists()

@@ -86,12 +86,11 @@ simulator. Isaac Sim dynamic validation remains a user step.
 ### Hosted services
 
 Hosted calls can upload inputs and incur charges. In the repository root,
-open `.env`, remove the leading `#` from the lines you need and replace the
-placeholders below with your keys. Keep `.env.example` free of credentials.
+open `.env`, uncomment `FAL_KEY` and replace the placeholder with your key.
+Keep `.env.example` free of credentials.
 
 ```dotenv
 FAL_KEY=your_fal_key
-WORLD_LABS_API_KEY=your_marble_api_key
 ```
 
 **fal — reference images, image editing and 3D assets**
@@ -102,19 +101,7 @@ WORLD_LABS_API_KEY=your_marble_api_key
    for reference images or background cleanup, and Hunyuan3D V3 for 3D assets.
    See the [fal setup guide](https://fal.ai/docs/documentation/setting-up/authentication).
 
-**World Labs — static 3D Gaussian splat backgrounds**
-
-> [Marble API shutdown](https://docs.worldlabs.ai/discontinuation) is scheduled
-> for **January 8, 2027**. New accounts and API credit purchases are closed.
-> This integration uses Marble and cannot use Atlas keys.
-
-If you have a Marble account with remaining API credits, sign in to
-[World Labs API Keys](https://platform.worldlabs.ai/api-keys), generate a key
-and paste it into `WORLD_LABS_API_KEY`. The pipeline sends a cleaned image to
-Marble to generate a non-interactive background. You only need `FAL_KEY` for
-this workflow if fal also prepares the image. See the [World API guide](https://docs.worldlabs.ai/api).
-
-Both generation scripts read `.env` automatically. Existing shell variables
+The asset and clean-plate scripts read `.env` automatically. Existing shell variables
 take precedence. Codex image generation, when available, uses your Codex account.
 
 ### Local generators

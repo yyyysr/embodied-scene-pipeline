@@ -13,8 +13,8 @@ world:
   background_decision: no_reference_or_background_request
   # For an accepted optional 3DGS result, use workspace-relative local files:
   # background_input: generated_assets/backgrounds/iteration_001/clean_plate.png
-  # background_asset: generated_assets/backgrounds/iteration_001/world_full_res.spz
-  # environment_image: generated_assets/backgrounds/iteration_001/world_pano.png
+  # background_asset: generated_assets/backgrounds/office.spz
+  # environment_image: generated_assets/backgrounds/environment.png
   ambient_color: [0.05, 0.05, 0.05]
 # inputs: {request: intro/request.md, images: photos/}
 export: {format: all}

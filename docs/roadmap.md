@@ -21,7 +21,6 @@
 
 - [x] Add optional tabletop background and clean-plate decision gates
 - [x] Add FAL clean-plate adapters for Nano Banana and GPT Image 2 aliases
-- [x] Add resumable World Labs generation with local SPZ outputs
 - [x] Record accepted backgrounds without a background-specific manifest
 - [x] Add resumable Hunyuan3D text and generated-reference asset routes
 - [ ] Add asset normalization and quality checks

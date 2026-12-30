@@ -93,24 +93,10 @@ def create_app(workspace: Path, blender: str):
         source = spec.get("world", {}).get("background_asset")
         if not source:
             return []
-        choices = [
-            Path(source).with_name(f"world_{quality}.spz").as_posix()
-            for quality in ("100k", "150k", "500k")
-        ]
-        choices.append(source)
-        configured = spec.get("assembly", {}).get("background", {}).get("preview_asset")
-        if configured:
-            choices.append(configured)
-        return list(dict.fromkeys(p for p in choices if (workspace / p).is_file()))
-
-    def assembly_for(spec):
-        if "assembly" in spec:
-            return spec["assembly"]
-        assembly = default_assembly()
-        choices = preview_choices(spec)
-        if choices:
-            assembly["background"]["preview_asset"] = choices[0]
-        return assembly
+        preview = spec.get("assembly", {}).get("background", {}).get("preview_asset")
+        if preview and preview != source and (workspace / preview).is_file():
+            return [preview, source]
+        return [source]
 
     def refresh():
         text = scene_path.read_text()
@@ -121,7 +107,7 @@ def create_app(workspace: Path, blender: str):
     def snapshot():
         refresh()
         spec = validate_specification(scene_path, "scene.schema.json")
-        assembly = assembly_for(spec)
+        assembly = spec.get("assembly") or default_assembly()
         validate_assembly(assembly)
         return {
             "name": spec["id"],
@@ -208,7 +194,7 @@ def create_app(workspace: Path, blender: str):
             spec = load_yaml(scene_path)
             world = spec.get("world", {})
             choices = {
-                "background": assembly_for(spec)
+                "background": spec.get("assembly", {})
                 .get("background", {})
                 .get("preview_asset", world.get("background_asset")),
                 "reference": world.get("background_input"),

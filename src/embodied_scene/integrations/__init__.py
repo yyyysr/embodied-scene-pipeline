@@ -20,7 +20,6 @@ from .image_editing import (
 )
 from .local_sd35 import LocalSD35ImageGenerator, LocalSD35Session
 from .local_trellis import LocalTrellisProvider, LocalTrellisSession
-from .worldlabs import StaticBackgroundRequest, StaticBackgroundResult, WorldLabsProvider
 
 __all__ = [
     "AssetGenerationRequest",
@@ -40,9 +39,6 @@ __all__ = [
     "LocalSD35Session",
     "LocalTrellisProvider",
     "LocalTrellisSession",
-    "StaticBackgroundRequest",
-    "StaticBackgroundResult",
-    "WorldLabsProvider",
     "latest_asset_reference",
     "select_asset_iteration",
 ]
