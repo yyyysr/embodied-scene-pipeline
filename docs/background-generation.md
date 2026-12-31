@@ -10,35 +10,6 @@ Keep originals in place and record their paths in `inputs`. For a Viewfinder
 ZIP, inspect its contents and extract only the chosen SPZ. If it contains
 only photos, cameras and depth, review their alignment before proposing a run.
 
-## PLY compression
-
-For any PLY background, ask once whether to use it directly or compress it
-to SPZ, regardless of size. Skip the question if the user already chose.
-Show the actual PLY size in the options.
-
-[Niantic estimates](https://github.com/nianticlabs/spz) that an SPZ is
-typically about one tenth the size of the corresponding PLY. Use this
-estimate for the SPZ alone.
-
-> SPZ keeps the same Gaussian count. It may lose some precision and may
-> not improve rendering speed, GPU memory use or USD size.
->
-> - Use the original PLY (320 MB)
-> - Create an SPZ (~32 MB, ~352 MB total with the original)
-
-After approval, run from the repository root with a workspace-relative source.
-
-```sh
-uv run --extra spz python scripts/compress_background.py workspaces/office scans/office.ply
-```
-
-The optional [Niantic bindings](https://github.com/nianticlabs/spz/tree/v3.0.0)
-build locally on first use and need Git and a C++ compiler. The command writes
-SPZ v3 for compatibility with the USD reader. It checks the Gaussian count,
-positions and SH degree before publishing. It never overwrites an existing file.
-Set `world.background_asset` to the printed path for preview and USD export.
-Keep the original PLY in `inputs`.
-
 ## When the user chooses Atlas
 
 Follow the [setup instructions](../README.md#atlas-backgrounds) and use the
@@ -59,7 +30,7 @@ Reference the original file relative to the workspace. Use SPZ or standard
 binary little-endian 3DGS PLY with Gaussian attributes. Ordinary point
 clouds are unsupported. Save new Atlas results under `generated_assets/backgrounds/`.
 
-For equivalent data, prefer SPZ to reduce storage and transfer. A lighter
+Use PLY or SPZ directly. A lighter
 `assembly.background.preview_asset` can speed up editing. It must share the
 source coordinate frame. USD always reads the full `background_asset`.
 
