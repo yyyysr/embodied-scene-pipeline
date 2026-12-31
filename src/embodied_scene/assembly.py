@@ -101,14 +101,24 @@ def validate_assembly(assembly):
     return assembly
 
 
-def author_transform(stage, path, *, orientation_xyzw, position_m=(0, 0, 0), scale=1):
-    """USD ops implement T R S; do not copy Three.js matrix storage into Gf."""
-    node = UsdGeom.Xform.Define(stage, path)
-    node.AddTranslateOp().Set(Gf.Vec3d(*position_m))
-    x, y, z, w = orientation_xyzw
-    node.AddOrientOp(UsdGeom.XformOp.PrecisionDouble).Set(Gf.Quatd(w, x, y, z))
-    node.AddScaleOp().Set(Gf.Vec3f(scale, scale, scale))
-    return node
+def set_background_transforms(stage, background):
+    """Use the same USD op order for a full export and a placement edit."""
+    root = stage.GetDefaultPrim().GetPath().AppendChild("BackgroundPlacement")
+    for name, path in (("placement", root), ("source_to_world", root.AppendChild("SourceToWorld"))):
+        node = UsdGeom.Xform.Define(stage, path)
+        values = background[name]
+        x, y, z, w = values["orientation_xyzw"]
+        scale = values.get("uniform_scale", values.get("meters_per_source_unit"))
+        if not node.GetOrderedXformOps():
+            node.AddTranslateOp()
+            node.AddOrientOp(UsdGeom.XformOp.PrecisionDouble)
+            node.AddScaleOp()
+        ops = node.GetOrderedXformOps()
+        if [op.GetOpName() for op in ops] != ["xformOp:translate", "xformOp:orient", "xformOp:scale"]:
+            raise ValueError(f"Unexpected transform operations at {path}")
+        ops[0].Set(Gf.Vec3d(*values.get("position_m", (0, 0, 0))))
+        ops[1].Set(Gf.Quatd(w, x, y, z))
+        ops[2].Set(Gf.Vec3f(scale, scale, scale))
 
 
 def compose_background(stage, spec, workspace: Path, temporary: Path):
@@ -130,22 +140,7 @@ def compose_background(stage, spec, workspace: Path, temporary: Path):
     root = str(stage.GetDefaultPrim().GetPath()) + "/BackgroundPlacement"
     if stage.GetPrimAtPath(root):
         raise ValueError(f"Reserved assembly path already exists: {root}")
-    bg = assembly["background"]
-    p = bg["placement"]
-    author_transform(
-        stage,
-        root,
-        orientation_xyzw=p["orientation_xyzw"],
-        position_m=p["position_m"],
-        scale=p["uniform_scale"],
-    )
-    c = bg["source_to_world"]
-    author_transform(
-        stage,
-        root + "/SourceToWorld",
-        orientation_xyzw=c["orientation_xyzw"],
-        scale=c["meters_per_source_unit"],
-    )
+    set_background_transforms(stage, assembly["background"])
     stage.DefinePrim(root + "/SourceToWorld/Splat").GetReferences().AddReference(
         str(converted), "/Splat"
     )
@@ -163,7 +158,7 @@ def validate_splats(prim):
             errors.append(f"Invalid Gaussian {name} count: {prim.GetPath()}")
             continue
         if name == "orientations":
-            array = np.array([[q.GetReal(), *q.GetImaginary()] for q in value])
+            array = np.asarray(value)
             valid = np.isfinite(array).all() and np.allclose(
                 np.linalg.norm(array, axis=1), 1, atol=1e-3
             )

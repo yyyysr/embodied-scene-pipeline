@@ -33,6 +33,18 @@ The editor inserts the actual workspace path. If clipboard access is blocked,
 copy the displayed text manually. Copying does not start a job. Codex reads
 the saved configuration and follows [asset delivery](asset-delivery.md).
 
+If only the saved background transforms changed after a complete USD export, run
+
+```sh
+uv run python scripts/export_scene.py workspaces/office3 --placement-only
+```
+
+This updates the two transforms in `exports/usd/scene.usda` and checks the
+background and dependencies. It reuses `backgrounds/*.usdc`, foreground assets
+and MJCF. Use a full export for older packages, different inputs or any other
+scene edits. The quick check compares file sizes and modification times.
+It cannot detect other edits inside `scene.yaml`.
+
 ## Placement
 
 The worktop stays fixed. Move/rotate the background with the gizmo or numeric

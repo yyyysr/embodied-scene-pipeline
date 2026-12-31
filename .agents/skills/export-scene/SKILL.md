@@ -32,6 +32,12 @@ both transforms and foreground physics, including the floor. Use
 `world.background_asset` for USD only. Keep MJCF foreground-only. Never use a
 preview variant for delivery or generate background colliders.
 
+If only background transforms changed and a complete delivery exists, run
+`scripts/export_scene.py <workspace> --placement-only` with the project Python.
+Check both transforms and the relative `backgrounds/*.usdc` reference. Reuse
+MJCF. If other edits are possible, outputs are missing or the check fails,
+use the full export below.
+
 Inspect workspace source for existing collision preparation and USD stage
 callbacks before choosing the export command. Reuse them through the shared
 pipeline when required, preserving the requested formats and saved placement.

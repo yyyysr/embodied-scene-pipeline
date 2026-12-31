@@ -90,6 +90,7 @@ folder for reuse. Paths are relative. Do not edit the generated packages as sour
 | Resource | exports/usd/ | exports/mjcf/ |
 | --- | --- | --- |
 | Scene | scene.usda | scene.xml |
+| Optional 3DGS background | backgrounds/NAME.usdc | Omitted |
 | Asset under assets/ID/ | ID.usda | ID.xml |
 | Visual mesh | visual/mesh.usdc | visual/mesh.obj |
 | Convex part | collision/hull_000.usdc | collision/hull_000.obj |

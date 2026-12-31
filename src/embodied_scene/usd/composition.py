@@ -1,5 +1,6 @@
 """Package Blender-native Mesh opinions without flattening the delivered references."""
 
+import re
 import shutil
 from pathlib import Path
 
@@ -147,12 +148,32 @@ def write_geometry(asset, directory):
         visual.GetRootLayer().Save()
 
 
+def package_background(scene, directory):
+    """Keep the large Gaussian arrays out of the text scene entry."""
+    root = scene.GetDefaultPrim()
+    if not root:
+        return
+    path = root.GetPath().AppendPath("BackgroundPlacement/SourceToWorld/Splat")
+    splat = scene.GetPrimAtPath(path)
+    if not splat or splat.GetTypeName() != "ParticleField3DGaussianSplat":
+        return
+    name = re.sub(r"[^\w.-]", "_", splat.GetDisplayName()) or "background"
+    relative = f"./backgrounds/{name}.usdc"
+    asset = new_stage(directory / relative)
+    Sdf.CopySpec(scene.GetRootLayer(), path, asset.GetRootLayer(), Sdf.Path("/Splat"))
+    asset.SetDefaultPrim(asset.GetPrimAtPath("/Splat"))
+    asset.GetRootLayer().Save()
+    scene.RemovePrim(path)
+    scene.DefinePrim(path).GetReferences().AddReference(relative, "/Splat")
+
+
 def package(stage, directory, roots):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "scene.usda"
     layer = Sdf.Layer.CreateNew(str(path))
     layer.TransferContent(stage.Flatten())
     scene = Usd.Stage.Open(layer)
+    package_background(scene, directory)
     written = set()
     used_materials = set()
     for path, key in roots.items():

@@ -260,6 +260,8 @@ def export_usd(
             validate_extension=validator,
             validate_geometry=geometry_validator,
         )
+        if build.scene.get("assembly"):
+            result["placement_inputs"] = placement_inputs(specification.parents[1], build.scene)
         result["lighting"] = lighting
         return result
 
@@ -271,9 +273,12 @@ def publish(candidate, outputs, results):
         for kind in results:
             dest = outputs / kind
             entry = "scene.usda" if kind == "usd" else "scene.xml"
+            managed = {entry, "assets", "textures"}
+            if kind == "usd":
+                managed.add("backgrounds")
             if dest.is_symlink() or (
                 dest.exists()
-                and any(p.name not in {entry, "assets", "textures"} for p in dest.iterdir())
+                and any(p.name not in managed for p in dest.iterdir())
             ):
                 raise ValueError(f"Unmanaged output: {dest}")
             os.replace(candidate / kind, staging / kind)
@@ -293,3 +298,62 @@ def publish(candidate, outputs, results):
                 if backup.exists():
                     os.replace(backup, dest)
             raise
+
+
+def placement_inputs(workspace, scene):
+    """Remember source identity in the existing review report, without copying assets."""
+    from embodied_scene.assembly import workspace_asset
+
+    source = scene["world"]["background_asset"]
+    paths = [source, "build/scene.blend", "specs/lighting.yaml", "specs/physics.yaml"]
+    return {
+        name: [stat.st_size, stat.st_mtime_ns]
+        for name in paths
+        if name == source or (workspace / name).is_file()
+        for stat in [workspace_asset(workspace, name).stat()]
+    }
+
+
+def update_placement(workspace: Path):
+    """Apply only the two saved background transforms to an existing USD package."""
+    from pxr import Sdf, UsdUtils
+
+    from embodied_scene.assembly import (
+        set_background_transforms,
+        validate_assembly,
+        validate_splats,
+    )
+
+    workspace = workspace.resolve()
+    scene_path = workspace / "specs/scene.yaml"
+    scene = validate_specification(scene_path, "scene.schema.json")
+    if scene.get("world", {}).get("background_mode") != "3dgs" or not scene.get("assembly"):
+        raise ValueError("Save a 3DGS assembly before updating placement")
+    background = validate_assembly(scene["assembly"])["background"]
+    entry = workspace / "exports/usd/scene.usda"
+    report = workspace / "review/report.json"
+    if not entry.is_file() or not report.is_file() or entry.resolve() != entry:
+        raise ValueError("A complete USD export is required first")
+    previous = json.loads(report.read_text()).get("usd", {})
+    if previous.get("status") != "pass" or previous.get("placement_inputs") != placement_inputs(workspace, scene):
+        raise ValueError("Missing baseline or changed inputs. Run a full USD export")
+    layer = Sdf.Layer.OpenAsAnonymous(str(entry))
+    with tempfile.NamedTemporaryFile(dir=entry.parent, suffix=".usda", delete=False) as file:
+        candidate = Path(file.name)
+    try:
+        layer.Export(str(candidate))
+        stage = Usd.Stage.Open(str(candidate))
+        fields = [p for p in stage.Traverse() if p.GetTypeName() == "ParticleField3DGaussianSplat"]
+        path = stage.GetDefaultPrim().GetPath().AppendPath("BackgroundPlacement/SourceToWorld/Splat")
+        if len(fields) != 1 or fields[0].GetPath() != path or not fields[0].HasAuthoredReferences():
+            raise ValueError("Expected one referenced background. Run a full USD export")
+        set_background_transforms(stage, background)
+        stage.GetRootLayer().Save()
+        if UsdUtils.ComputeAllDependencies(str(candidate))[2] or validate_splats(fields[0]):
+            raise ValueError("Invalid background or unresolved USD dependencies")
+        candidate.chmod(entry.stat().st_mode & 0o777)
+        os.replace(candidate, entry)
+    finally:
+        candidate.unlink(missing_ok=True)
+    previous["last_update"] = "placement_only"
+    update_report(workspace, previous)

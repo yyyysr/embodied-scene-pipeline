@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from embodied_scene.delivery import export_scene
+from embodied_scene.delivery import export_scene, update_placement
 
 
 def main():
@@ -20,7 +20,20 @@ def main():
         choices=["usd", "mjcf", "all"],
         help="Override scene export.format (default all)",
     )
+    parser.add_argument(
+        "--placement-only", action="store_true",
+        help="Update only the saved background transforms in an existing USD export",
+    )
     args = parser.parse_args()
+    if args.placement_only:
+        if args.format not in (None, "usd") or args.blend or args.physics or args.exclude_cameras or args.debug:
+            parser.error("--placement-only updates existing USD transforms only")
+        try:
+            update_placement(args.workspace)
+        except (ValueError, OSError, RuntimeError) as error:
+            parser.error(str(error))
+        print("Updated USD background placement")
+        return
     result = export_scene(
         args.blend or args.workspace / "build/scene.blend",
         args.physics or args.workspace / "specs/physics.yaml",

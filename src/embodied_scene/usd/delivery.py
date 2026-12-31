@@ -13,7 +13,7 @@ def publish_stage(
     output = output.resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     unexpected = (
-        {p.name for p in output.iterdir()} - {"scene.usda", "textures", "assets"}
+        {p.name for p in output.iterdir()} - {"scene.usda", "textures", "assets", "backgrounds"}
         if output.exists()
         else set()
     )

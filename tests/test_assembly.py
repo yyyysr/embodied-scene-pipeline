@@ -86,9 +86,10 @@ def test_composed_gaussian_is_portable_and_matches_editor_coordinates(tmp_path, 
     assert tuple(splat.GetAttribute("positions").Get()[0]) == (1, 2, 3)
     orientation = splat.GetAttribute("orientations").Get()[0]
     assert orientation.GetImaginary()[2] == pytest.approx(181 * math.sqrt(0.5) / 511)
-    assert not splat.HasAuthoredReferences()
-    assert list((tmp_path / "exports").iterdir()) == [tmp_path / "exports/scene.usda"]
+    assert splat.HasAuthoredReferences()
+    assert (tmp_path / "exports/backgrounds/background.usdc").is_file()
     assert validate_usd(tmp_path / "exports/scene.usda")["status"] == "pass"
+    assert not final.GetRootLayer().GetPrimAtPath(splat.GetPath()).attributes
     splat.GetAttribute("scales").Set([Gf.Vec3f(-1, 1, 1)])
     final.GetRootLayer().Save()
     assert validate_usd(tmp_path / "exports/scene.usda")["status"] == "fail"
@@ -111,3 +112,52 @@ def test_asset_cannot_escape_workspace(tmp_path):
     for path in ("../outside.spz", "link.spz", str(outside)):
         with pytest.raises(ValueError):
             workspace_asset(workspace, path)
+
+
+def test_placement_only_reuses_background_and_rejects_stale_sources(tmp_path):
+    import yaml
+
+    from embodied_scene.delivery import placement_inputs, update_placement, update_report
+
+    source = tmp_path / "office.spz"
+    source.write_bytes(small_spz())
+    spec = {
+        "id": "office",
+        "environment": "office",
+        "objects": [],
+        "assembly": default_assembly(),
+        "world": {"background_mode": "3dgs", "background_asset": source.name},
+    }
+    stage = Usd.Stage.CreateInMemory()
+    stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, "/World").GetPrim())
+    UsdGeom.SetStageMetersPerUnit(stage, 1)
+    UsdGeom.SetStageUpAxis(stage, "Z")
+    UsdGeom.Xform.Define(stage, "/World/Table").AddTranslateOp().Set((1, 2, 3))
+    compose_background(stage, spec, tmp_path, tmp_path)
+    folder = tmp_path / "exports/usd"
+    result = publish_stage(stage, folder)
+    assert result["status"] == "pass"
+    result["placement_inputs"] = placement_inputs(tmp_path, spec)
+    update_report(tmp_path, result)
+    asset = folder / "backgrounds/office.usdc"
+    original = asset.stat()
+    entry = folder / "scene.usda"
+    specs = tmp_path / "specs"
+    specs.mkdir()
+    bg = spec["assembly"]["background"]
+    bg["placement"]["position_m"] = [4, 5, 6]
+    bg["placement"]["orientation_xyzw"] = [0, 0, 1, 0]
+    bg["source_to_world"]["meters_per_source_unit"] = 2
+    (specs / "scene.yaml").write_text(yaml.safe_dump(spec))
+    update_placement(tmp_path)
+    assert asset.stat().st_mtime_ns == original.st_mtime_ns
+    final = Usd.Stage.Open(str(entry))
+    assert tuple(final.GetPrimAtPath("/World/Table").GetAttribute("xformOp:translate").Get()) == (1, 2, 3)
+    splat = final.GetPrimAtPath("/World/BackgroundPlacement/SourceToWorld/Splat")
+    world = UsdGeom.XformCache().GetLocalToWorldTransform(splat)
+    assert tuple(world.Transform(Gf.Vec3d(1, 2, 3))) == pytest.approx((2, 1, 12))
+    before = entry.read_bytes()
+    source.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="changed inputs"):
+        update_placement(tmp_path)
+    assert entry.read_bytes() == before
