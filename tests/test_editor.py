@@ -57,6 +57,15 @@ def test_preview_uses_explicit_collider_visibility(tmp_path, monkeypatch):
     assert (tmp_path / "preview.glb").read_bytes() == b"preview"
 
 
+def test_reference_only_shown_when_available(workspace):
+    with TestClient(create_app(workspace, "blender")) as client:
+        assert not client.get("/api/scene").json()["has_reference"]
+        reference = workspace / "input/references/bg.png"
+        reference.parent.mkdir(parents=True)
+        reference.write_bytes(b"image")
+        assert client.get("/api/scene").json()["has_reference"]
+
+
 def test_save_roundtrip_conflict_and_no_sidecars(workspace):
     with TestClient(create_app(workspace, "blender")) as client:
         original = client.get("/api/scene").json()

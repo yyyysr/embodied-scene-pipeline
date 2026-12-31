@@ -16,7 +16,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from ruamel.yaml import YAML
 
-from embodied_scene.assembly import default_assembly, validate_assembly, workspace_asset
+from embodied_scene.assembly import (
+    check_splat,
+    default_assembly,
+    read_splat,
+    validate_assembly,
+    workspace_asset,
+)
 from embodied_scene.config import load_yaml, repository_root
 from embodied_scene.specs.validation import validate_specification
 
@@ -109,7 +115,13 @@ def create_app(workspace: Path, blender: str):
         spec = validate_specification(scene_path, "scene.schema.json")
         assembly = spec.get("assembly") or default_assembly()
         validate_assembly(assembly)
+        reference = spec.get("world", {}).get("background_input")
+        try:
+            has_reference = bool(reference and workspace_asset(workspace, reference))
+        except ValueError:
+            has_reference = False
         return {
+            "has_reference": has_reference,
             "name": spec["id"],
             "workspace": workspace_path.as_posix(),
             "assembly": assembly,
@@ -208,6 +220,8 @@ def create_app(workspace: Path, blender: str):
                 raise HTTPException(404, "Unknown asset")
             try:
                 path = workspace_asset(workspace, relative)
+                if asset_id == "background":
+                    check_splat(path)
             except ValueError as error:
                 raise HTTPException(404, str(error)) from error
         if not path.is_file():
@@ -220,8 +234,6 @@ def create_app(workspace: Path, blender: str):
 
     @app.post("/api/estimate-floor")
     def estimate_background_floor(payload: dict):
-        from usd_convert_gsplat import read_spz
-
         from embodied_scene.floor import estimate_floor
 
         with lock:
@@ -243,7 +255,7 @@ def create_app(workspace: Path, blender: str):
             except Exception as error:
                 raise HTTPException(422, str(error)) from error
         try:
-            return estimate_floor(read_spz(str(path)), assembly)
+            return estimate_floor(read_splat(path), assembly)
         except Exception as error:
             raise HTTPException(422, str(error)) from error
 

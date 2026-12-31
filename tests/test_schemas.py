@@ -98,18 +98,24 @@ def test_3dgs_scene_records_only_accepted_local_result_paths(tmp_path: Path) -> 
     assert _validate_scene(tmp_path, scene)["world"]["background_mode"] == "3dgs"
 
 
-def test_3dgs_scene_requires_input_and_local_spz(tmp_path: Path) -> None:
+def test_3dgs_scene_requires_only_local_spz(tmp_path: Path) -> None:
     scene = {
         "id": "invalid_background",
         "environment": "tabletop",
         "world": {
             "background_mode": "3dgs",
-            "background_decision": "use_reference_directly",
         },
         "objects": [],
     }
     with pytest.raises(ValidationError):
         _validate_scene(tmp_path, scene)
+    for path in ("office.spz", "原始 数据/office.ply"):
+        scene["world"]["background_asset"] = path
+        _validate_scene(tmp_path, scene)
+    for path in ("../office.ply", "/office.spz", "data/../office.spz", "office.obj"):
+        scene["world"]["background_asset"] = path
+        with pytest.raises(ValidationError):
+            _validate_scene(tmp_path, scene)
 
 
 def test_generated_asset_requires_accepted_local_glb(tmp_path: Path) -> None:

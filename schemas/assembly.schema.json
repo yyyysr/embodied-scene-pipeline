@@ -11,7 +11,7 @@
       "required": ["source_to_world", "placement"],
       "additionalProperties": false,
       "properties": {
-        "preview_asset": {"type": "string", "pattern": "^[^/].*\\.spz$"},
+        "preview_asset": {"type": "string", "pattern": "^(?!/|[A-Za-z]:|.*\\\\|(?:.*/)?\\.\\./).+\\.(?:[sS][pP][zZ]|[pP][lL][yY])$"},
         "source_to_world": {
           "type": "object",
           "required": ["orientation_xyzw", "meters_per_source_unit"],

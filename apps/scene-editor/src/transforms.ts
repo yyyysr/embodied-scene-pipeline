@@ -17,7 +17,7 @@ export const GLTF_TO_Z_UP = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 
 
 export type SourceUpAxis = 'z-up' | 'y-up' | 'y-down'
 
-// Explicit source conventions, never inferred from the SPZ extension.
+// Explicit source conventions, never inferred from the file extension.
 // Replace the source rotation rather than accumulating quarter turns.
 export function withSourceUpAxis(a: Assembly, axis: SourceUpAxis): Assembly {
   const angle = { 'z-up': 0, 'y-up': 90, 'y-down': -90 }[axis]

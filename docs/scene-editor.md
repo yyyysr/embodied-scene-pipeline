@@ -1,6 +1,6 @@
 # Scene assembly editor
 
-The local editor previews SPZ with Spark and Blender geometry with Three.js.
+The local editor previews SPZ and binary 3DGS PLY with Spark and Blender geometry with Three.js.
 It edits only the background assembly in `specs/scene.yaml`. It does not run physics.
 
 ## Run
@@ -52,14 +52,14 @@ Each replaces the source rotation (it does not accumulate rotations), leaving
 placement and unit scale unchanged. -Y-up uses Rx(-90 degrees), mapping
 source (x,y,z) to world (x,z,-y). This is separate from the GLB Rx(+90 degrees).
 The kitchen workspace records this correction based on its reference and inspected
-SPZ projections. Its scale, floor height and placement still require manual review;
+splat projections. Its scale, floor height and placement still require manual review;
 a saved assembly is editable state, not proof of completed alignment.
 
 ## Agent alignment procedure
 
-Alignment is a Scene Director task performed after the SPZ and explicit Blender
+Alignment is a Scene Director task performed after the splat and explicit Blender
 scene exist. It is an evidence-guided rigid placement, not an image-registration
-solver. A single source image or a clean plate generally does not contain enough
+solver. A single source image generally does not contain enough
 information to recover an exact metric transform automatically.
 
 The explicit task geometry is authoritative. Keep its meter/Z-up coordinates and
@@ -68,7 +68,7 @@ The agent should:
 
 1. Build `build/scene.blend`, validate its scale and clearances, then start the
    editor. The server creates only a temporary GLB preview.
-2. Load the configured SPZ and show only the background. Determine
+2. Load the configured splat and show only the background. Determine
    its vertical direction and handedness from floors, cabinet edges, walls and
    gravity cues. Set `source_to_world` once. Begin with 90-degree rotations when
    the source axis convention is unknown. Do not use scene placement to conceal an
@@ -124,7 +124,7 @@ Blender preview exports use glTF Y-up and receive exactly one `Rx(+90°)` invers
 on loading into the Z-up viewer. Semantic IDs, origins and parent relationships
 are retained. There is no asset centering or arbitrary display scale.
 
-SPZ is loaded without a display flip. `source_to_world` supplies any necessary
+The background is loaded without a display flip. `source_to_world` supplies any necessary
 axis correction and unit conversion. `usd-convert-gsplat` writes source-local
 Gaussian positions, orientations, scales and SH; it does not bake placement.
 Setting USD `upAxis` alone does not rotate coordinates. Do not copy image-blaster's
@@ -177,7 +177,7 @@ physics approximations, source recentering, or scene JSON persistence.
 ## Estimate floor height
 
 After correcting source axes, click **估算地面并对齐 Z=0** to estimate a low,
-spatially broad horizontal band from the currently displayed SPZ. The backend
+spatially broad horizontal band from the currently displayed splat. The backend
 uses the submitted (including unsaved) source and placement transforms, filters
 low-opacity/non-finite points, and searches the lower robust height range for
 bands with sufficient two-dimensional coverage. Sparse low outliers do not define

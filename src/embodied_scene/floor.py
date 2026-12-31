@@ -1,4 +1,4 @@
-"""Conservative horizontal-floor estimate for a manually oriented SPZ background."""
+"""Conservative horizontal-floor estimate for a manually oriented splat background."""
 
 import numpy as np
 

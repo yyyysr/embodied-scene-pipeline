@@ -4,7 +4,7 @@ import { degrees, quaternion, withSourceUpAxis, type Assembly, type Vec3 } from 
 import { Viewport } from './viewport'
 import './style.css'
 
-type Snapshot = { name: string; workspace: string; assembly: Assembly; revision: number; configured: boolean; preview_ready: boolean; preview_choices?: string[] }
+type Snapshot = { name: string; workspace: string; assembly: Assembly; revision: number; configured: boolean; preview_ready: boolean; has_reference: boolean; preview_choices?: string[] }
 type Job = { status: string; kind: string; error?: string }
 
 async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
@@ -57,9 +57,9 @@ function App() {
   useEffect(() => {
     if (!assembly || !viewport.current) return
     viewport.current.setAssembly(assembly)
-    const key = encodeURIComponent(assembly.background.preview_asset ?? 'default')
+    const key = encodeURIComponent(assembly.background.preview_asset ?? saved?.preview_choices?.at(-1) ?? 'default')
     viewport.current.loadBackground(`/api/assets/background?source=${key}`).catch(e => setMessage(String(e)))
-  }, [assembly])
+  }, [assembly, saved])
 
   useEffect(() => {
     if (!dirty) return
@@ -182,7 +182,7 @@ function App() {
       <div className="row"><button disabled={busy} onClick={() => refreshPreview()}>更新预览</button>
         <button disabled={busy || !saved} onClick={copyExportPrompt}>复制导出提示词</button></div>
       <p role="status">{message}</p>
-      <details><summary>背景参考图</summary><img src="/api/assets/reference" alt="背景参考" /></details>
+      {saved?.has_reference && <details><summary>背景参考图</summary><img src="/api/assets/reference" alt="背景参考" /></details>}
       <small>预览灯光仅用于摆放；正式灯光和物理属性由导出管线保留。</small>
     </aside>
   </main>

@@ -8,6 +8,7 @@ from pxr import Gf, Usd, UsdGeom
 from embodied_scene.assembly import (
     compose_background,
     default_assembly,
+    read_splat,
     validate_assembly,
     workspace_asset,
 )
@@ -27,10 +28,28 @@ def small_spz():
     )
 
 
+def small_ply():
+    fields = "x y z scale_0 scale_1 scale_2 rot_0 rot_1 rot_2 rot_3 opacity f_dc_0 f_dc_1 f_dc_2"
+    header = "ply\nformat binary_little_endian 1.0\nelement vertex 1\n"
+    header += "".join(f"property float {field}\n" for field in fields.split())
+    z = 181 * math.sqrt(0.5) / 511
+    return (header + "end_header\n").encode() + struct.pack(
+        "<14f", 1, 2, 3, -1, -2, -3, math.sqrt(1 - z*z), 0, 0, z, 1, 0, 0, 0
+    )
+
+
+def test_ordinary_point_cloud_rejected(tmp_path):
+    path = tmp_path / "cloud.ply"
+    path.write_bytes(small_ply().replace(b"scale_0", b"unknown"))
+    with pytest.raises(ValueError, match="scale_0"):
+        read_splat(path)
+
+
+@pytest.mark.parametrize("suffix", ["spz", "ply"])
 @pytest.mark.parametrize("source_sign, expected", [(1, (7, 6, 8)), (-1, (1, 6, 4))])
-def test_composed_gaussian_is_portable_and_matches_editor_coordinates(tmp_path, source_sign, expected):
-    source = tmp_path / "background.spz"
-    source.write_bytes(small_spz())
+def test_composed_gaussian_is_portable_and_matches_editor_coordinates(tmp_path, source_sign, expected, suffix):
+    source = tmp_path / f"background.{suffix}"
+    source.write_bytes(small_spz() if suffix == "spz" else small_ply())
     assembly = default_assembly()
     s = math.sqrt(0.5)
     assembly["background"]["source_to_world"] = {

@@ -89,22 +89,11 @@ See `docs/generated-assets.md`.
 
 ## Optional static backgrounds
 
-The `world` mapping records a resolved background decision, not an automatic
-instruction to call a provider. A 3DGS selection names the accepted local input
-image and full-resolution local SPZ. Generated provider URLs and credentials do
-not belong in scene intent.
-
-```yaml
-world:
-  background_intent: auto
-  background_mode: 3dgs
-  background_decision: use_clean_plate
-  background_input: generated_assets/backgrounds/iteration_001/clean_plate.png
-  background_asset: generated_assets/backgrounds/office.spz
-  environment_image: generated_assets/backgrounds/environment.png
-```
-
-See `docs/background-generation.md` for the decision and preprocessing gates.
+Set `world.background_mode` to `none`, `blender` or `3dgs`. Only `3dgs`
+requires a local SPZ or 3DGS PLY in `world.background_asset`. Optionally set
+`world.background_input` to a workspace image for Scene Editor and
+`world.environment_image` to a local panorama.
+See [background setup](background-generation.md#assemble-the-scene).
 
 When the background has been aligned to explicit geometry, `assembly` records the
 only accepted transform. Source correction and scene placement are deliberately

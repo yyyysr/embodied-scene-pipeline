@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark'
+import { SparkRenderer, SplatFileType, SplatMesh } from '@sparkjsdev/spark'
 import { applyPlacement, GLTF_TO_Z_UP, readPlacement, type Assembly, type Placement } from './transforms'
 
 export class Viewport {
@@ -92,7 +92,9 @@ export class Viewport {
     if (this.backgroundUrl === url) return
     this.backgroundUrl = url
     if (this.splat) { this.source.remove(this.splat); this.splat.dispose() }
-    const splat = new SplatMesh({ url })
+    const path = new URL(url, location.href).searchParams.get('source')
+    const fileType = path?.toLowerCase().endsWith('.ply') ? SplatFileType.PLY : SplatFileType.SPZ
+    const splat = new SplatMesh({ url, fileType })
     this.splat = splat
     // No implicit flip/centering: source_to_world is the single source adapter.
     this.source.add(splat)

@@ -12,7 +12,7 @@ def _workspace_file(workspace: Path, configured: str, label: str) -> dict | None
             "severity": "major",
             "entity_id": "scene_background",
             "message": f"{label} escapes the workspace: {configured}",
-            "suggested_fix": "Use a workspace-relative generated background path.",
+            "suggested_fix": "Use a workspace-relative background path.",
         }
     if not candidate.is_file() or candidate.stat().st_size == 0:
         return {
@@ -37,12 +37,12 @@ def validate_background(scene_spec: dict, workspace: Path) -> tuple[dict[str, bo
     checks = {}
     for field, label in (
         ("background_input", "3DGS input image"),
-        ("background_asset", "3DGS full-resolution SPZ"),
+        ("background_asset", "3DGS background"),
         ("environment_image", "3DGS panorama"),
     ):
         configured = world.get(field)
-        if field == "environment_image" and not configured:
-            checks["environment_image_exists"] = True
+        if field != "background_asset" and not configured:
+            checks[f"{field}_exists"] = True
             continue
         finding = (
             _workspace_file(workspace, configured, label)

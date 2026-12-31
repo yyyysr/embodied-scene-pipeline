@@ -33,6 +33,49 @@ def workspace_asset(workspace: Path, relative: str) -> Path:
     return path
 
 
+def check_splat(path: Path) -> None:
+    """Reject ordinary point clouds before Spark or USD invents missing attributes."""
+    if path.suffix.lower() == ".spz":
+        return
+    if path.suffix.lower() != ".ply":
+        raise ValueError(f"Unsupported splat format: {path.suffix}")
+    fields = set()
+    vertex = False
+    with path.open("rb") as stream:
+        if stream.readline(64).strip() != b"ply" or stream.readline(128).strip() != b"format binary_little_endian 1.0":
+            raise ValueError("Expected a binary little-endian 3DGS PLY file")
+        while stream.tell() < 65536:
+            line = stream.readline(4096)
+            if not line:
+                raise ValueError("Incomplete PLY header")
+            parts = line.split()
+            if parts == [b"end_header"]:
+                break
+            if parts[:1] == [b"element"]:
+                vertex = parts[1:2] == [b"vertex"]
+            if vertex and parts[:1] == [b"property"]:
+                fields.add(parts[-1].decode("ascii"))
+        else:
+            raise ValueError("Missing or oversized PLY header")
+    required = {
+        "x", "y", "z", "scale_0", "scale_1", "scale_2", "opacity",
+        "rot_0", "rot_1", "rot_2", "rot_3", "f_dc_0", "f_dc_1", "f_dc_2",
+    }
+    rest = {name for name in fields if name.startswith("f_rest_")}
+    if len(rest) not in (0, 9, 24, 45) or rest != {f"f_rest_{i}" for i in range(len(rest))}:
+        raise ValueError("Expected complete 3DGS PLY spherical harmonics of degree 0–3")
+    if missing := required - fields:
+        raise ValueError(f"Expected 3DGS PLY, missing fields: {', '.join(sorted(missing))}")
+
+
+def read_splat(path: Path):
+    from usd_convert_gsplat import read_ply, read_spz
+
+    check_splat(path)
+    reader = read_ply if path.suffix.lower() == ".ply" else read_spz
+    return reader(str(path))
+
+
 def validate_assembly(assembly):
     """Schema handles shape; enforce finite values and unit quaternions as well."""
     import json
@@ -75,12 +118,15 @@ def compose_background(stage, spec, workspace: Path, temporary: Path):
     validate_assembly(assembly)
     if spec.get("world", {}).get("background_mode") != "3dgs":
         raise ValueError("Background assembly requires world.background_mode: 3dgs")
-    from usd_convert_gsplat import read_spz, write_gaussian_splat_usd
+    from usd_convert_gsplat import write_gaussian_splat_usd
 
     source = workspace_asset(workspace, spec["world"]["background_asset"])
     converted = temporary / "background.usdc"
     # Keep all source-local data, including SH, intact. Parent Xforms perform alignment.
-    write_gaussian_splat_usd(read_spz(str(source)), str(converted), prim_name="Splat", up_axis="Z")
+    # The USD writer uses the source extension to distinguish PLY and SPZ SH layouts.
+    write_gaussian_splat_usd(
+        read_splat(source), str(converted), prim_name="Splat", up_axis="Z", source_file=str(source)
+    )
     root = str(stage.GetDefaultPrim().GetPath()) + "/BackgroundPlacement"
     if stage.GetPrimAtPath(root):
         raise ValueError(f"Reserved assembly path already exists: {root}")

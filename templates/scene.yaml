@@ -8,11 +8,9 @@ description: Describe the scene and surrounding environment.
 #   script: source/build_scene.py
 #   entrypoint: build_scene
 world:
-  background_intent: auto
   background_mode: blender
-  background_decision: no_reference_or_background_request
-  # For an accepted optional 3DGS result, use workspace-relative local files:
-  # background_input: generated_assets/backgrounds/iteration_001/clean_plate.png
+  # For 3DGS, set background_mode to 3dgs and supply a local SPZ or 3DGS PLY.
+  # background_input: photos/office.jpg  # Optional editor reference
   # background_asset: generated_assets/backgrounds/office.spz
   # environment_image: generated_assets/backgrounds/environment.png
   ambient_color: [0.05, 0.05, 0.05]

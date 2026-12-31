@@ -52,6 +52,7 @@ test('Spark source coordinates, Z-up transform and save/reload contract', async 
     splat.dispose()
     return { raw, world, orientation, scales }
   })
+  await expect(page.getByText('背景参考图')).toHaveCount(0)
   expect(result.raw).toEqual([1, 2, 3])
   result.world.forEach((v: number, i: number) => expect(v).toBeCloseTo([7, 6, 8][i], 5))
   expect(Math.abs(result.orientation[2])).toBeCloseTo(181 * Math.SQRT1_2 / 511, 2)
@@ -71,4 +72,24 @@ test('Spark source coordinates, Z-up transform and save/reload contract', async 
   await page.reload()
   await expect(page.locator('input[type=number]').first()).toHaveValue('1.25')
   expect(errors).toEqual([])
+})
+
+test('Spark reads a binary 3DGS PLY from a workspace path', async ({ page }) => {
+  const fields = 'x y z scale_0 scale_1 scale_2 rot_0 rot_1 rot_2 rot_3 opacity f_dc_0 f_dc_1 f_dc_2'
+  const header = ['ply', 'format binary_little_endian 1.0', 'element vertex 1',
+    ...fields.split(' ').map(name => 'property float ' + name), 'end_header', ''].join('\n')
+  const point = new Float32Array([1, 2, 3, -1, -2, -3, 1, 0, 0, 0, 1, 0, 0, 0])
+  await page.route('**/api/assets/background*', route => route.fulfill({
+    body: Buffer.concat([Buffer.from(header), Buffer.from(point.buffer)]),
+  }))
+  await page.goto('/')
+  const center = await page.evaluate(async () => {
+    const { SplatMesh, SplatFileType } = await import('/node_modules/.vite/deps/@sparkjsdev_spark.js')
+    const mesh = new SplatMesh({ url: '/api/assets/background?source=photos%2Fhall.ply', fileType: SplatFileType.PLY })
+    await mesh.initialized
+    const decoded = mesh.packedSplats?.getSplat(0) ?? mesh.extSplats.getSplat(0)
+    mesh.dispose()
+    return decoded.center.toArray()
+  })
+  expect(center).toEqual([1, 2, 3])
 })
