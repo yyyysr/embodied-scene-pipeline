@@ -15,5 +15,5 @@ Provider results are untrusted inputs until scale, axes, origin, materials, geom
 For FAL Hunyuan3D text generation, optional generative reference preparation,
 regeneration rules, and the acceptance boundary, see `docs/generated-assets.md`.
 
-For optional tabletop 3DGS backgrounds, apply the evidence and clean-plate gate
-in `docs/background-generation.md` before any provider call. Keep physics on the explicit foreground geometry.
+For static backgrounds, follow [the background guide](background-generation.md).
+Keep physics on the explicit foreground geometry.

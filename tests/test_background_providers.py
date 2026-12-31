@@ -3,10 +3,10 @@ from pathlib import Path
 
 from embodied_scene.integrations import (
     AssetGenerationRequest,
-    CleanPlateRequest,
     FalImageEditor,
     FalImageGenerator,
     Hunyuan3DProvider,
+    ImageEditRequest,
     ImageGenerationRequest,
 )
 
@@ -28,7 +28,7 @@ class FakeTransport:
         return destination
 
 
-def test_fal_clean_plate_uses_fixed_output_and_removes_state(tmp_path: Path) -> None:
+def test_fal_image_edit_uses_fixed_output_and_removes_state(tmp_path: Path) -> None:
     source = tmp_path / "source.png"
     source.write_bytes(b"source")
     transport = FakeTransport(
@@ -45,12 +45,12 @@ def test_fal_clean_plate_uses_fixed_output_and_removes_state(tmp_path: Path) -> 
     editor = FalImageEditor(
         provider="gpt-image-2", api_key="secret", transport=transport, sleep=lambda _: None
     )
-    result = editor.create_clean_plate(
-        CleanPlateRequest(source, "Remove all task entities", tmp_path / "iteration_001")
+    result = editor.edit(
+        ImageEditRequest(source, "Remove all task entities", tmp_path / "iteration_001")
     )
-    assert result.image_path.name == "clean_plate.png"
+    assert result.image_path.name == "edited.png"
     assert result.image_path.is_file()
-    assert not (result.image_path.parent / ".clean_plate.request.json").exists()
+    assert not (result.image_path.parent / ".edit.request.json").exists()
     submitted_payload = transport.requests[0][3]
     assert submitted_payload["image_urls"][0].startswith("data:image/png;base64,")
 
@@ -60,7 +60,7 @@ def test_fal_resumes_without_resubmitting(tmp_path: Path) -> None:
     source.write_bytes(b"source")
     output = tmp_path / "iteration_001"
     output.mkdir()
-    (output / ".clean_plate.request.json").write_text(
+    (output / ".edit.request.json").write_text(
         json.dumps(
             {
                 "provider": "fal",
@@ -79,22 +79,22 @@ def test_fal_resumes_without_resubmitting(tmp_path: Path) -> None:
     )
     result = FalImageEditor(
         api_key="secret", transport=transport, sleep=lambda _: None
-    ).create_clean_plate(CleanPlateRequest(source, "Remove entities", output))
+    ).edit(ImageEditRequest(source, "Remove entities", output))
     assert result.image_path.is_file()
     assert all(method == "GET" for method, *_ in transport.requests)
 
 
-def test_fal_reuses_completed_clean_plate(tmp_path: Path) -> None:
+def test_fal_reuses_completed_image_edit(tmp_path: Path) -> None:
     source = tmp_path / "source.png"
     source.write_bytes(b"source")
     output = tmp_path / "iteration_001"
     output.mkdir()
-    (output / "clean_plate.png").write_bytes(b"complete")
+    (output / "edited.png").write_bytes(b"complete")
     transport = FakeTransport([])
-    result = FalImageEditor(api_key="secret", transport=transport).create_clean_plate(
-        CleanPlateRequest(source, "Remove entities", output)
+    result = FalImageEditor(api_key="secret", transport=transport).edit(
+        ImageEditRequest(source, "Remove entities", output)
     )
-    assert result.image_path == output / "clean_plate.png"
+    assert result.image_path == output / "edited.png"
     assert transport.requests == []
 
 
@@ -198,13 +198,13 @@ def test_fal_terminal_failure_removes_temporary_state(tmp_path: Path) -> None:
     )
     try:
         FalImageEditor(api_key="secret", transport=transport).edit(
-            CleanPlateRequest(source, "Remove entities", output)
+            ImageEditRequest(source, "Remove entities", output)
         )
     except RuntimeError as error:
         assert "FAILED" in str(error)
     else:
         raise AssertionError("Expected terminal FAL failure")
-    assert not (output / ".clean_plate.request.json").exists()
+    assert not (output / ".edit.request.json").exists()
 
 
 def test_fal_timeout_keeps_only_minimal_resumable_state(tmp_path: Path) -> None:
@@ -220,12 +220,12 @@ def test_fal_timeout_keeps_only_minimal_resumable_state(tmp_path: Path) -> None:
     try:
         FalImageEditor(
             api_key="secret", transport=transport, timeout_seconds=0, clock=lambda: 0
-        ).edit(CleanPlateRequest(source, "Remove entities", output))
+        ).edit(ImageEditRequest(source, "Remove entities", output))
     except TimeoutError:
         pass
     else:
         raise AssertionError("Expected FAL timeout")
-    state = json.loads((output / ".clean_plate.request.json").read_text(encoding="utf-8"))
+    state = json.loads((output / ".edit.request.json").read_text(encoding="utf-8"))
     assert state == {
         "endpoint": "fal-ai/nano-banana-2/edit",
         "request_id": "active-request",

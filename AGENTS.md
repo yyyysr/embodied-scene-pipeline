@@ -22,9 +22,10 @@ Build reproducible Blender scenes for embodied-AI tasks from text and optional r
    For scene or measurement inputs containing a calibration board, use
    [measure-scene](.agents/skills/measure-scene/SKILL.md) first. If board specs
    or scale are unclear, ask the user and wait before measuring or modeling.
-3. For tabletop references, apply `docs/background-generation.md` before any
-   image-editing or 3DGS provider call; skip optional generation when static
-   visual context is absent or unnecessary.
+3. Use [prepare-background](.agents/skills/prepare-background/SKILL.md) when
+   the user requests a background or its role is unclear. Ask before uploading
+   files or spending credits unless already authorized. Only edit background
+   images on explicit request.
 4. Update specifications before implementation when intent changes. For an
    image-derived irregular floorplan, begin with a semantic draft instead of
    inventing exact polygons; the Structure Agent resolves geometry and exports

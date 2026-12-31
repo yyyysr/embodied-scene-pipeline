@@ -9,8 +9,6 @@ from .generation_3d import (
     select_asset_iteration,
 )
 from .image_editing import (
-    CleanPlateRequest,
-    CleanPlateResult,
     ImageEditingProvider,
     ImageEditRequest,
     ImageEditResult,
@@ -23,8 +21,6 @@ from .local_trellis import LocalTrellisProvider, LocalTrellisSession
 
 __all__ = [
     "AssetGenerationRequest",
-    "CleanPlateRequest",
-    "CleanPlateResult",
     "FalImageEditor",
     "FalImageGenerator",
     "GeneratedAssetResult",

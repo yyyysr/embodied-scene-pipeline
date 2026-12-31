@@ -7,8 +7,6 @@ from pathlib import Path
 from .fal_queue import FalQueueClient, file_data_uri
 from .http import HttpTransport, UrllibTransport
 from .image_editing import (
-    CleanPlateRequest,
-    CleanPlateResult,
     ImageEditRequest,
     ImageEditResult,
     ImageGenerationRequest,
@@ -112,12 +110,9 @@ class FalImageEditor:
             raise RuntimeError("FAL image edit completed without an image URL")
         self.transport.download(image_url, output_path)
         if not output_path.is_file() or output_path.stat().st_size == 0:
-            raise RuntimeError("FAL clean-plate download is missing or empty")
+            raise RuntimeError("FAL image download is missing or empty")
         state_path.unlink(missing_ok=True)
         return ImageEditResult(output_path, "fal", self.provider)
-
-    def create_clean_plate(self, request: CleanPlateRequest) -> CleanPlateResult:
-        return self.edit(request)
 
 
 class FalImageGenerator:

@@ -6,11 +6,8 @@
 2. Assign stable identifiers and record uncertain floorplan assumptions. Resolve
    per-part material intent and formal lighting for the intended renderer using
    the appearance guidance in `docs/scene-specification.md`.
-3. For tabletop references, resolve the optional background decision described
-   in `docs/background-generation.md`; do not call image or 3DGS providers when
-   the background is blank, task-only, unspecified, or cheaply built in Blender.
-4. When 3DGS is selected, prepare and visually accept a clean plate before world
-   generation. Preserve the original reference and keep task entities explicit.
+3. Resolve any open [background choices](background-generation.md) with the user.
+4. Keep task objects and physical surfaces in Blender even when using 3DGS.
 5. Ask Structure Agent to author and review the complete global shell.
 6. Export `build/structure_contract.json` from resolved rooms, shared walls, and openings.
 7. Ask Room Agents for details only after the structure contract is available.

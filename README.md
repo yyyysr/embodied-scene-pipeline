@@ -47,6 +47,7 @@ existing location and include any known dimensions. No folder naming convention
 or copy is required.
 
 For individual steps, use [`$measure-scene`](.agents/skills/measure-scene/SKILL.md),
+[`$prepare-background`](.agents/skills/prepare-background/SKILL.md),
 [`$review-scene`](.agents/skills/review-scene/SKILL.md) or
 [`$export-scene`](.agents/skills/export-scene/SKILL.md).
 
@@ -83,9 +84,9 @@ simulator. Isaac Sim dynamic validation remains a user step.
 
 ## Optional generators
 
-### Hosted services
+### Hosted asset generation with fal
 
-Hosted calls can upload inputs and incur charges. In the repository root,
+fal calls can upload inputs and incur charges. In the repository root,
 open `.env`, uncomment `FAL_KEY` and replace the placeholder with your key.
 Keep `.env.example` free of credentials.
 
@@ -98,11 +99,29 @@ FAL_KEY=your_fal_key
 1. Sign in to the [fal dashboard](https://fal.ai/dashboard/keys), select
    **Create Key**, name the key and copy it immediately. It is shown only once.
 2. Set `FAL_KEY` to the full value. This one key covers Nano Banana and GPT Image
-   for reference images or background cleanup, and Hunyuan3D V3 for 3D assets.
+   for creating or editing asset references, and Hunyuan3D V3 for 3D assets.
    See the [fal setup guide](https://fal.ai/docs/documentation/setting-up/authentication).
 
-The asset and clean-plate scripts read `.env` automatically. Existing shell variables
+The asset generator reads `.env` automatically. Existing shell variables
 take precedence. Codex image generation, when available, uses your Codex account.
+
+### Atlas backgrounds
+
+Skip this setup for Blender or an existing SPZ or 3DGS PLY. For Atlas reconstruction,
+install Node.js 22+ and run these commands in your terminal.
+
+```sh
+npm install -g @worldlabsai/cli
+worldlabs skills install --client codex
+worldlabs auth login
+worldlabs auth status
+```
+
+Enter your [Atlas API key](https://atlas.worldlabs.ai/developers) at the login
+prompt. Keep it out of chat and the repository. Restart Codex to load the skills.
+Atlas uploads selected views and can spend credits. See the
+[official quickstart](https://docs.atlas.worldlabs.ai/quickstart) and
+[background guide](docs/background-generation.md).
 
 ### Local generators
 

@@ -1,6 +1,6 @@
 ---
 name: create-scene
-description: Create or rebuild an embodied-AI Blender scene from a task description, scene description, YAML specifications, and optional reference images. Use when Codex needs to initialize a scene workspace, convert intent into scene specifications, delegate structure/room/asset work, generate Blender Python, or integrate scene components.
+description: Create or rebuild an embodied-AI Blender scene from a task description, scene description, YAML specifications, and optional photos or video. Use when Codex needs to initialize a scene workspace, convert intent into scene specifications, delegate structure/room/asset work, generate Blender Python, or integrate scene components.
 ---
 
 # Create scene
@@ -24,12 +24,9 @@ keep the requested measurement, review and export steps.
    lighting configuration. Use [references/lighting.md](references/lighting.md)
    to resolve environment defaults and explicit overrides in `specs/lighting.yaml`;
    keep Blender preview parameters distinct from USD delivery parameters.
-4. For a tabletop reference, read `docs/background-generation.md` and resolve
-   the background decision before calling any paid provider. Skip 3DGS when the
-   background is blank, task-only, unspecified, or cheaply built in Blender.
-   When cleanup is needed and permitted, visually check the clean plate and
-   preserve the original. For 3DGS, select a local SPZ and its reference image.
-   Request a missing SPZ if required. Use the Scene Editor to align it.
+4. If a background is requested or its role is unclear, use
+   [prepare-background](../prepare-background/SKILL.md). Photos and video
+   alone never authorize uploads or paid generation.
 5. Assign stable semantic identifiers to rooms, surfaces, objects, and task entities.
    For soft-body or cloth interaction, use `isaacsim-deformables` before modeling;
    resolve its asset/state contract and optional Isaac Sim specification first.

@@ -11,8 +11,8 @@ class ImageEditRequest:
     prompt: str
     output_directory: Path
     mask_image: Path | None = None
-    output_filename: str = "clean_plate.png"
-    state_filename: str = ".clean_plate.request.json"
+    output_filename: str = "edited.png"
+    state_filename: str = ".edit.request.json"
 
 
 @dataclass(frozen=True)
@@ -43,10 +43,6 @@ class ImageGenerationResult:
 
 class ImageGenerationProvider(Protocol):
     def generate(self, request: ImageGenerationRequest) -> ImageGenerationResult: ...
-
-
-CleanPlateRequest = ImageEditRequest
-CleanPlateResult = ImageEditResult
 
 
 def validate_image_input(path: Path) -> Path:
