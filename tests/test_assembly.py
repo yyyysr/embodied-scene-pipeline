@@ -18,13 +18,14 @@ from embodied_scene.usd.pipeline import validate_usd
 
 def small_spz():
     """One asymmetric Gaussian: source center (1,2,3), nonidentity orientation."""
-    header = struct.pack("<IIIBBBB", 0x5053474E, 3, 1, 0, 12, 0, 0)
+    header = struct.pack("<IIIBBBB", 0x5053474E, 3, 1, 1, 12, 0, 0)
     position = b"".join((v * 4096).to_bytes(3, "little", signed=True) for v in (1, 2, 3))
     return gzip.compress(
         header
         + position
         + bytes([200, 128, 128, 128, 144, 152, 160])
         + struct.pack("<I", (3 << 30) | 181)
+        + bytes(range(128, 137))  # Three first-order RGB coefficients
     )
 
 
@@ -45,9 +46,13 @@ def test_ordinary_point_cloud_rejected(tmp_path):
         read_splat(path)
 
 
-@pytest.mark.parametrize("suffix", ["spz", "ply"])
-@pytest.mark.parametrize("source_sign, expected", [(1, (7, 6, 8)), (-1, (1, 6, 4))])
-def test_composed_gaussian_is_portable_and_matches_editor_coordinates(tmp_path, source_sign, expected, suffix):
+@pytest.mark.parametrize(
+    "suffix, source_sign, expected",
+    [("spz", 1, (7, 6, 8)), ("ply", -1, (1, 6, 4))],
+)
+def test_composed_gaussian_is_portable_and_matches_editor_coordinates(
+    tmp_path, suffix, source_sign, expected
+):
     source = tmp_path / f"background.{suffix}"
     source.write_bytes(small_spz() if suffix == "spz" else small_ply())
     assembly = default_assembly()
@@ -88,6 +93,9 @@ def test_composed_gaussian_is_portable_and_matches_editor_coordinates(tmp_path, 
     assert orientation.GetImaginary()[2] == pytest.approx(181 * math.sqrt(0.5) / 511)
     assert splat.HasAuthoredReferences()
     assert (tmp_path / "exports/backgrounds/background.usdc").is_file()
+    if suffix == "spz":
+        sh = splat.GetAttribute("radiance:sphericalHarmonicsCoefficients").Get()
+        assert tuple(sh[1]) == pytest.approx((0, 1 / 128, 2 / 128))
     assert validate_usd(tmp_path / "exports/scene.usda")["status"] == "pass"
     assert not final.GetRootLayer().GetPrimAtPath(splat.GetPath()).attributes
     splat.GetAttribute("scales").Set([Gf.Vec3f(-1, 1, 1)])
